@@ -9,6 +9,7 @@
    node scan.js --indexes-only       the old universe (S&P 500 + Nasdaq-100 + extras), no market-wide list
    node scan.js --min-cap 300000000  market-cap floor for the market-wide list (default $300M; env SMZ_MIN_CAP)
    node scan.js --fixture file.json  bars from a local file instead of the network (tests)
+   node scan.js --no-track           skip the track record (data/track.json: every past signal of the core universe replayed and settled)
    Needs Node 18+ (built-in fetch). No packages to install. */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -128,10 +129,14 @@ async function main() {
   else if (fixture) syms = syms.filter(s => JSON.parse(fs.readFileSync(fixture, 'utf8')).bars[s]);
 
   const rows = [], failed = []; const queue = syms.slice();
+  // track record: the core universe (indexes + watch list) replayed through history; SPY bars kept for the comparison
+  const TRACK = !opt('no-track'); const T = { sigs: [], base: { d: [], w: [] }, spy: null, n: 0 };
+  const isCore = s => U[s].idx.some(x => x === 'sp' || x === 'ndx' || x === 'x');
   async function worker() {
     while (queue.length) {
       const s = queue.shift();
-      try { const { bars, name } = await source(s); rows.push(SMZ.buildRow(s, { name: name || U[s].name, idx: U[s].idx }, bars)); }
+      try { const { bars, name } = await source(s); rows.push(SMZ.buildRow(s, { name: name || U[s].name, idx: U[s].idx }, bars));
+        if (TRACK && isCore(s) && bars.length >= 320) { const bt = SMZ.backtestTicker(s, { name: name || U[s].name }, bars); T.sigs.push(...bt.signals); for (const tf of ['d', 'w']) if (bt.base[tf]) T.base[tf].push(bt.base[tf]); T.n++; if (s === 'SPY') T.spy = bars; } }
       catch (e) { failed.push(s + ' (' + e.message + ')'); }
       if (!fixture) await sleep(100);
     }
@@ -162,5 +167,38 @@ async function main() {
     console.log('wrote', path.relative(process.cwd(), OUT), (fs.statSync(OUT).size / 1024).toFixed(0) + ' KB', '+ series', Object.keys(shards).length, 'files', (total / 1024).toFixed(0) + ' KB');
   }
   else for (const r of scan.rows) console.log(JSON.stringify({ s: r.s, p: r.p, d: r.d, w: r.w }));
+  if (OUT && TRACK && T.n) {
+    const track = buildTrack(T, scan.asOf);
+    const tf = path.join(path.dirname(OUT), 'track.json'); fs.writeFileSync(tf, JSON.stringify(track));
+    const d = track.summary.all.d, w = track.summary.all.w;
+    console.log(`track: ${T.n} tickers · ${track.signals.length} signals · daily n=${d.n} win ${d.win}% avg ${d.avg}% · weekly n=${w.n} win ${w.win}% avg ${w.avg}% · ${(fs.statSync(tf).size / 1024).toFixed(0)} KB`);
+  }
+}
+
+/* ---------- track.json: every signal settled, with SPY over the same window, plus summaries ---------- */
+function buildTrack(T, asOf) {
+  const sigs = T.sigs;
+  // SPY return over each signal's holding window, and the buy-and-hold baseline over the same horizons
+  if (T.spy) { const idx = {}; T.spy.forEach((b, i) => idx[SMZ.day(b.t)] = i);
+    for (const g of sigs) { const a = idx[g.date], z = idx[g.xd]; if (a != null && z != null && z > a) g.spy = +((T.spy[z].c / T.spy[a].c - 1) * 100).toFixed(2); } }
+  const avg = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null;
+  const base = {}; for (const tf of ['d', 'w']) { const b = T.base[tf]; base[tf] = b.length ? +avg(b.map(x => x.ret)).toFixed(2) : null; }
+  const by = (list, key) => { const m = {}; for (const g of list) { const k = key(g); if (k == null) continue; (m[k] = m[k] || []).push(g); } const o = {}; for (const k of Object.keys(m).sort()) o[k] = SMZ.stats(m[k]); return o; };
+  const summary = { all: {}, score: {}, status: {}, conf: {}, year: {}, exit: {} };
+  for (const tf of ['d', 'w']) {
+    const L = sigs.filter(g => g.tf === tf); summary.all[tf] = SMZ.stats(L);
+    const closed = L.filter(g => g.exit !== 'open'); const sp = closed.filter(g => g.spy != null);
+    summary.all[tf].spy = sp.length ? +avg(sp.map(g => g.spy)).toFixed(2) : null;
+    summary.all[tf].alpha = sp.length ? +avg(sp.map(g => g.ret - g.spy)).toFixed(2) : null;
+    summary.all[tf].base = base[tf];
+    summary.score[tf] = by(L, g => g.sc >= 80 ? '80+' : g.sc >= 70 ? '70–79' : g.sc >= 60 ? '60–69' : '<60');
+    summary.status[tf] = by(L, g => g.st);
+    summary.conf[tf] = by(L, g => g.cf.slice().sort().join('+') || 'none');
+    summary.year[tf] = by(L, g => g.date.slice(0, 4));
+  }
+  // equity curve: cumulative R by exit date (closed signals), per timeframe, one point per month
+  const curve = {}; for (const tf of ['d', 'w']) { const m = {}; for (const g of sigs) if (g.tf === tf && g.exit !== 'open' && g.R != null) { const k = g.xd.slice(0, 7); m[k] = (m[k] || 0) + g.R; } let c = 0; curve[tf] = Object.keys(m).sort().map(k => [k, +(c += m[k]).toFixed(1), +m[k].toFixed(1)]); }
+  sigs.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.s < b.s ? -1 : 1);
+  return { v: 1, asOf, generated: new Date().toISOString(), tickers: T.n, horizon: SMZ.HORIZON, rules: 'entry at the close of the first A day · exit on a close below the structural stop, at target 1 when the high reaches it, or at the horizon · no slippage or costs · current universe only (survivorship bias)', summary, curve, signals: sigs };
 }
 main().catch(e => { console.error(e); process.exit(1); });

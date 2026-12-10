@@ -358,6 +358,66 @@
     return bars;
   }
 
-  return { CFG, ema, rsi, bxtrender, bxState, stochRsiK, volumeProfile, atr, toWeekly, findSwings, findLegs, levels, analyze, grade, score, scanTicker,
-    px, day, buildRow, buildScan, barsFromYahoo };
+  /* ---------- track record: replay the engine through history and settle every signal by the method's exit rules ----------
+     A signal is the first day a timeframe reads grade A (confirmed entry). Entry = that day's close.
+     Exit, in this order on each later bar: a close below the structural stop (exit at that close); the high reaching
+     target 1 (exit at the target, as a resting sell order would); the horizon running out (exit at that close).
+     Horizon: 63 trading days (~90 calendar days) for a daily setup, 250 (~12 months) for a weekly one.
+     Nothing in the walk looks ahead: day t sees bars 0..t only, exactly what the live scan saw that evening.
+     Also returns, for comparison, the average forward return of simply buying the same stock on any day. */
+  const HORIZON = { d: 63, w: 250 };
+  function backtestTicker(sym, meta, daily, opts) {
+    const o = Object.assign({ start: 300, step: 1 }, opts || {});
+    if (!daily || daily.length < o.start + 20) return { signals: [], base: null };
+    const n = daily.length - 1; const signals = []; const prevG = { d: null, w: null }; const open = { d: null, w: null };
+    for (let i = o.start; i <= n; i += o.step) {
+      const r = scanTicker(daily.slice(0, i + 1)); if (!r) { prevG.d = prevG.w = null; continue; }
+      for (const tf of ['d', 'w']) {
+        const a = r[tf]; const g = a ? a.grade : null;
+        if (g === 'A' && prevG[tf] !== 'A' && !open[tf]) {
+          const sig = { s: sym, n: meta.name || sym, tf, date: day(daily[i].t), i, g, sc: a.score, st: a.status, cf: a.conf.slice(), so: r.soW == null ? null : +r.soW.toFixed(0),
+            entry: px(daily[i].c), stop: px(a.plan.stopStruct), t1: px(a.leg.high), t2: px(a.z.t2), rr: a.plan.rr == null ? null : +a.plan.rr.toFixed(1), lo: px(a.leg.low), hi: px(a.leg.high) };
+          signals.push(sig); open[tf] = sig;
+        }
+        prevG[tf] = g;
+        // settle the open signal of this timeframe on today's bar
+        const sg = open[tf];
+        if (sg && i > sg.i) {
+          const b = daily[i]; let exit = null;
+          if (b.c < sg.stop) exit = ['stop', b.c]; else if (b.h >= sg.t1) exit = ['target', sg.t1]; else if (i - sg.i >= HORIZON[tf]) exit = ['horizon', b.c];
+          if (exit) { settle(sg, exit[0], exit[1], i, daily); open[tf] = null; }
+        }
+      }
+    }
+    for (const tf of ['d', 'w']) if (open[tf]) settle(open[tf], 'open', daily[n].c, n, daily);
+    // baseline: average forward return of buying on any day, same horizons
+    const base = {}; for (const tf of ['d', 'w']) { const h = HORIZON[tf]; let sum = 0, k = 0; for (let i = o.start; i + h <= n; i += 5) { sum += daily[i + h].c / daily[i].c - 1; k++; } base[tf] = k ? { ret: sum / k * 100, n: k } : null; }
+    return { signals, base };
+  }
+  function settle(sg, reason, price, i, daily) {
+    let mfe = -Infinity, mae = Infinity;
+    for (let k = sg.i + 1; k <= i; k++) { if (daily[k].h > mfe) mfe = daily[k].h; if (daily[k].l < mae) mae = daily[k].l; }
+    const risk = sg.entry - sg.stop;
+    Object.assign(sg, { exit: reason, xd: day(daily[i].t), xp: px(price), bars: i - sg.i, ret: +((price / sg.entry - 1) * 100).toFixed(2),
+      R: risk > 0 ? +((price - sg.entry) / risk).toFixed(2) : null,
+      mfe: isFinite(mfe) ? +((mfe / sg.entry - 1) * 100).toFixed(1) : 0, mae: isFinite(mae) ? +((mae / sg.entry - 1) * 100).toFixed(1) : 0 });
+    delete sg.i;
+  }
+  /* summary statistics over a list of settled signals */
+  function stats(list) {
+    const closed = list.filter(x => x.exit !== 'open'); const n = closed.length;
+    if (!n) return { n: 0, open: list.length };
+    const rets = closed.map(x => x.ret), Rs = closed.map(x => x.R).filter(x => x != null);
+    const wins = closed.filter(x => x.ret > 0), losses = closed.filter(x => x.ret <= 0);
+    const sum = a => a.reduce((p, q) => p + q, 0), avg = a => a.length ? sum(a) / a.length : 0;
+    const sorted = rets.slice().sort((a, b) => a - b);
+    const gp = sum(wins.map(x => x.ret)), gl = -sum(losses.map(x => x.ret));
+    return { n, open: list.length - n, win: +(wins.length / n * 100).toFixed(1), target: +(closed.filter(x => x.exit === 'target').length / n * 100).toFixed(1),
+      stop: +(closed.filter(x => x.exit === 'stop').length / n * 100).toFixed(1), avg: +avg(rets).toFixed(2), med: +sorted[n >> 1].toFixed(2),
+      avgWin: +avg(wins.map(x => x.ret)).toFixed(2), avgLoss: +avg(losses.map(x => x.ret)).toFixed(2), avgR: Rs.length ? +avg(Rs).toFixed(2) : null,
+      sumR: Rs.length ? +sum(Rs).toFixed(1) : null, pf: gl > 0 ? +(gp / gl).toFixed(2) : null, bars: Math.round(avg(closed.map(x => x.bars))) };
+  }
+
+  return { CFG, HORIZON, ema, rsi, bxtrender, bxState, stochRsiK, volumeProfile, atr, toWeekly, findSwings, findLegs, levels, analyze, grade, score, scanTicker,
+    px, day, buildRow, buildScan, barsFromYahoo, backtestTicker, stats };
 });
