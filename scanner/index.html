@@ -165,7 +165,7 @@ details.how li{ margin-bottom:5px; }
 @media (prefers-reduced-motion:no-preference){ .row, .chip{ transition:background-color .12s; } }
 .head .tracklink{ margin-inline-start:auto; font-size:13px; color:var(--blue); text-decoration:none; border:1px solid var(--line); border-radius:var(--radius); padding:5px 10px; background:var(--bg2); } .head .tracklink:hover{ border-color:var(--blue); }
 .warn{ color:var(--amber); }
-.tag.new{ background:var(--up-bg); color:var(--up); font-weight:600; } .since{ display:block; color:var(--dim); font-size:11px; margin-top:2px; } .since.new{ color:var(--up); }
+.tag.new{ background:var(--up-bg); color:var(--up); font-weight:600; } .stc{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:2px; } .since{ color:var(--dim); font-size:11px; white-space:nowrap; } .since.new{ color:var(--up); }
 </style>
 </head>
 <body>
@@ -337,7 +337,7 @@ function rowHTML(r){
   return `<div class="item"><div class="row" role="button" tabindex="0" data-s="${r.s}" aria-expanded="${open}">
     <span class="sym"><b class="num">${esc(r.s)}</b>${idx}${isNew}${mailCtl(r.s)}<small>${esc(r.n)}</small></span>
     <span class="price num">${priceHTML(r)}</span>
-    <span class="st"><span><span class="badge g-${g}">${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span>${a.since&&a.since!==SCAN.asOf?`<small class="since">מאז ${heDate(a.since)}</small>`:a.since===SCAN.asOf?`<small class="since new">מהסגירה האחרונה</small>`:''}</span>
+    <span class="st"><span class="stc"><span><span class="badge g-${g}">${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span>${a.since&&a.since!==SCAN.asOf?`<small class="since">מאז ${heDate(a.since)}</small>`:a.since===SCAN.asOf?`<small class="since new">מהסגירה האחרונה</small>`:''}</span>
     <span class="posw"><span class="pos" style="display:block"><i class="zs"></i><i class="zi"></i><i class="pt" style="left:${p.toFixed(1)}%"></i></span></span>
     <span class="nums">
       <span><span class="k">SMZ</span><span class="num">${fmt(Z.smzBot)}–${fmt(Z.smzTop)}</span></span>
