@@ -599,7 +599,7 @@ function header(){
     +((SCAN.failed||[]).length?` לא נטענו: <span class="num">${SCAN.failed.slice(0,12).map(f=>esc(String(f).replace(/\s*\(.*\)$/,''))).join(', ')}</span>${SCAN.failed.length>12?` ועוד ${SCAN.failed.length-12}`:''}.`:'');
 }
 function start(data){
-  if(!data||data.v!==2){ $('#sub').textContent='הסריקה מתעדכנת לכללים החדשים. כדאי לרענן בעוד כמה דקות.'; setTimeout(()=>location.reload(),90000); return; }
+  if(!data||data.v<2){ $('#sub').textContent='הסריקה מתעדכנת לכללים החדשים. כדאי לרענן בעוד כמה דקות.'; setTimeout(()=>location.reload(),90000); return; }
   SCAN=data; header(); render(); liveStart();
   $('#chips').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; const g=b.dataset.g; st.grades=st.grades.includes(g)?st.grades.filter(x=>x!==g):st.grades.concat(g); LS.set('smzscan.g',st.grades); render(); });
   document.addEventListener('click',e=>{ const t=e.target.closest('[data-tf]'); if(t){ st.tf=t.dataset.tf; LS.set('smzscan.tf',st.tf); render(); return; }
