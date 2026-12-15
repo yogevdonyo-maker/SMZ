@@ -187,6 +187,7 @@ details.how li{ margin-bottom:5px; }
       <button type="button" id="ix-all" data-ix="all">הכול</button>
       <button type="button" id="ix-sp" data-ix="sp">S&amp;P 500</button>
       <button type="button" id="ix-ndx" data-ix="ndx">נאסד"ק 100</button>
+      <button type="button" id="ix-x" data-ix="x">⭐ רשימת מעקב</button>
     </div>
     <input type="search" id="q" placeholder="חיפוש סימול או שם" aria-label="חיפוש סימול או שם">
     <select id="sort" aria-label="מיון">
@@ -304,7 +305,7 @@ function searchMiss(){
   const q=st.q.trim().toUpperCase(), r=SCAN.rows.find(r=>r.s===q), other=st.tf==='d'?'w':'d', tfName={d:'ביומי',w:'בשבועי'};
   if(!r) return `<b class="num">${esc(q)}</b> לא נמצאה בסריקה. הסריקה כוללת ${SCAN.universe&&SCAN.universe.us?'את כל המניות הנסחרות בארה"ב מעל רף שווי השוק':'את מדדי S&amp;P 500 ונאסד"ק 100'}, ואפשר להוסיף סימול לרשימת המעקב (extra-tickers.txt) כדי שייסרק מחר.`;
   if(r.short) return `<b class="num">${esc(r.s)}</b> נסרקה, אבל אין לה עדיין היסטוריית מסחר מספקת (נדרשים כ-120 ימי מסחר).`;
-  if(st.ix!=='all'&&!r.i.includes(st.ix)) return `<b class="num">${esc(r.s)}</b> אינה חלק מהמדד שנבחר. אפשר לבחור "הכול" למעלה.`;
+  if(st.ix!=='all'&&!r.i.includes(st.ix)) return `<b class="num">${esc(r.s)}</b> אינה חלק מהרשימה שנבחרה. אפשר לבחור "הכול" למעלה.`;
   return `<b class="num">${esc(r.s)}</b> (${esc(r.n)}) נסרקה, אבל ${tfName[st.tf]} אין לה כרגע טווח עולה תקף – המחיר סגר פעמיים מתחת לשפל האחרון או שלא נוצר שיא ששבר את הקודם.${r[other]?` ${tfName[other]} יש לה טווח (דירוג <span class="num">${esc(r[other].g)}</span>) – אפשר לעבור למסגרת הזמן הזו למעלה.`:''} סגירה אחרונה <span class="num">${fmt(r.p)}</span>.`;
 }
 function render(){
