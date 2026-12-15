@@ -165,6 +165,7 @@ details.how li{ margin-bottom:5px; }
 @media (prefers-reduced-motion:no-preference){ .row, .chip{ transition:background-color .12s; } }
 .head .tracklink{ margin-inline-start:auto; font-size:13px; color:var(--blue); text-decoration:none; border:1px solid var(--line); border-radius:var(--radius); padding:5px 10px; background:var(--bg2); } .head .tracklink:hover{ border-color:var(--blue); }
 .warn{ color:var(--amber); }
+.tag.new{ background:var(--up-bg); color:var(--up); font-weight:600; } .since{ display:block; color:var(--dim); font-size:11px; margin-top:2px; } .since.new{ color:var(--up); }
 </style>
 </head>
 <body>
@@ -193,6 +194,7 @@ details.how li{ margin-bottom:5px; }
     <input type="search" id="q" placeholder="חיפוש סימול או שם" aria-label="חיפוש סימול או שם">
     <select id="sort" aria-label="מיון">
       <option value="sc">מיון: ציון</option>
+      <option value="new">מיון: חדשים קודם</option>
       <option value="rr">מיון: סיכוי/סיכון</option>
       <option value="pos">מיון: עומק באזור</option>
       <option value="s">מיון: סימול</option>
@@ -317,7 +319,7 @@ function render(){
   $('#chips').innerHTML=ORDER.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${st.grades.includes(g)}" title="${G[g].h}"><i class="dot d-${g}"></i><b class="num">${cnt[g]||0}</b><span>${G[g].t}</span></button>`).join('');
   const searching=!!st.q.trim();
   let rows=base.filter(r=>searching||st.grades.includes(gOf(r[st.tf])));
-  const key={sc:r=>-r[st.tf].sc,rr:r=>-(r[st.tf].rr||0),pos:r=>-r[st.tf].pos,s:r=>0}[st.sort];
+  const key={sc:r=>-r[st.tf].sc,rr:r=>-(r[st.tf].rr||0),pos:r=>-r[st.tf].pos,s:r=>0,new:r=>-(r[st.tf].since||'').replace(/-/g,'')}[st.sort];
   rows.sort((x,y)=>key(x)-key(y)||(x.s<y.s?-1:1));
   $('#count').textContent=rows.length?`${rows.length} מניות`:'';
   if(!rows.length){ SHOWN=[]; $('#rows').innerHTML=`<div class="empty">${searching?searchMiss():'אין מניות במצב שנבחר. אפשר לסמן מצבים נוספים למעלה.'}</div>`; return; }
@@ -330,12 +332,12 @@ function rowHTML(r){
   const a=r[st.tf], g=gOf(a), Z=lv(a), open=st.open===r.s;
   const p=posPct(a,cur(r).p);
   const idx=r.i.includes('x')?'<span class="tag">מעקב</span>':'';
-  const isNew=a.was&&a.since===SCAN.asOf?'<span class="tag">חדש</span>':'';
+  const isNew=a.since===SCAN.asOf?'<span class="tag new">חדש</span>':'';
   const bx=(a.bx?`<i class="sq" style="background:var(${a.bx[0]>0?'--up':'--down'})"></i>${TRIG[a.bx[2]]}`:'–')+(soTxt(r.so)?` <span class="os">· מכירת יתר</span>`:'');
   return `<div class="item"><div class="row" role="button" tabindex="0" data-s="${r.s}" aria-expanded="${open}">
     <span class="sym"><b class="num">${esc(r.s)}</b>${idx}${isNew}${mailCtl(r.s)}<small>${esc(r.n)}</small></span>
     <span class="price num">${priceHTML(r)}</span>
-    <span class="st"><span><span class="badge g-${g}">${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span></span>
+    <span class="st"><span><span class="badge g-${g}">${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span>${a.since&&a.since!==SCAN.asOf?`<small class="since">מאז ${heDate(a.since)}</small>`:a.since===SCAN.asOf?`<small class="since new">מהסגירה האחרונה</small>`:''}</span>
     <span class="posw"><span class="pos" style="display:block"><i class="zs"></i><i class="zi"></i><i class="pt" style="left:${p.toFixed(1)}%"></i></span></span>
     <span class="nums">
       <span><span class="k">SMZ</span><span class="num">${fmt(Z.smzBot)}–${fmt(Z.smzTop)}</span></span>
