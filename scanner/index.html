@@ -87,7 +87,7 @@ button{ cursor:pointer; }
 .g-D,.g-E,.g-N{ background:var(--panel); color:var(--muted); }
 .d-A{ background:var(--up); } .d-B{ background:var(--blue); } .d-C{ background:var(--amber); } .d-D,.d-E,.d-N{ background:var(--dim); }
 /* position bar: leg low at the left, leg high at the right, zones fixed, the dot is the last close */
-.pos{ position:relative; height:14px; direction:ltr; }
+.pos{ position:relative; height:14px; direction:ltr; width:100%; flex:1 1 auto; }
 .pos::before{ content:""; position:absolute; inset:6px 0 6px 0; background:var(--line2); border-radius:1px; }
 .pos .zi, .pos .zs{ position:absolute; top:1px; bottom:1px; }
 .pos .zi{ left:21.4%; width:16.8%; background:var(--inst-bg); border-inline:1px solid var(--blue); }
