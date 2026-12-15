@@ -46,6 +46,7 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
 
   <div class="bar">
     <div class="seg" role="group" aria-label="מסגרת זמן"><button type="button" data-tf="d">יומי · עסקאות ל-63 ימי מסחר</button><button type="button" data-tf="w">שבועי · פוזיציות ל-250 ימי מסחר</button></div>
+    <div class="seg" role="group" aria-label="תקופת הכניסה"><button type="button" data-per="ytd">כניסות מתחילת השנה</button><button type="button" data-per="12m">12 חודשים אחרונים</button><button type="button" data-per="all">כל ההיסטוריה</button></div>
   </div>
 
   <div class="tiles" id="tiles"></div>
@@ -57,7 +58,7 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
     <div class="box"><h2>לפי ציון הסורק</h2><div class="in" id="t-score"></div></div>
     <div class="box"><h2>לפי מיקום בכניסה</h2><div class="in" id="t-status"></div></div>
     <div class="box"><h2>לפי סוג האישור</h2><div class="in" id="t-conf"></div></div>
-    <div class="box"><h2>לפי שנה</h2><div class="in" id="t-year"></div></div>
+    <div class="box"><h2>לפי חודש הכניסה</h2><div class="in" id="t-year"></div></div>
   </div>
 
   <section>
@@ -72,10 +73,11 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
   <details class="how"><summary>איך המספרים מחושבים, ומה הם לא אומרים</summary>
     <ul>
       <li><b>שחזור ללא הצצה קדימה.</b> לכל מניה בגרעין הסריקה (S&P 500, נאסד"ק 100 ורשימת המעקב) המנוע מורץ יום אחר יום על ההיסטוריה, ובכל יום רואה רק את הנרות עד אותו יום, בדיוק כמו הסריקה החיה של אותו ערב.</li>
+      <li><b>התקופה</b> נקבעת לפי תאריך הכניסה. ברירת המחדל היא כניסות מתחילת השנה הנוכחית; איתות שנכנס בשנה שעברה ונסגר השנה שייך לשנה שעברה.</li>
       <li><b>איתות</b> = היום הראשון שבו מסגרת זמן מקבלת "כניסה מאושרת" (A). כניסה בסגירה של אותו יום. איתות חדש באותה מסגרת זמן נספר רק אחרי שהקודם נסגר.</li>
       <li><b>יציאה</b>, לפי הסדר בכל נר: סגירה מתחת לסטופ המבני (יציאה בסגירה), השיא נוגע ביעד 1 (יציאה ביעד, כמו פקודת מכירה מונחת), או תום האופק (63 ימי מסחר ליומי, 250 לשבועי: יציאה בסגירה).</li>
       <li><b>R</b> = הרווח או ההפסד חלקי המרחק מהכניסה לסטופ. +2R אומר שהרווח היה כפול מהסיכון. סכום R מצטבר הוא עקומת ההון של מי שמסכן סכום קבוע בכל איתות.</li>
-      <li><b>ההשוואות:</b> "SPY באותו חלון" הוא מה שעשה מדד S&P 500 בין הכניסה ליציאה של כל איתות. "קנייה בכל יום" הוא ממוצע התשואה הקדימה של אותן מניות מכל יום שהוא, לאותו אופק. אם השיטה לא מנצחת את שניהם, האיתותים לא מוסיפים מידע.</li>
+      <li><b>ההשוואות:</b> "SPY באותו חלון" הוא מה שעשה מדד S&P 500 בין הכניסה ליציאה של כל איתות. "קנייה בכל יום" הוא ממוצע התשואה הקדימה של אותן מניות מכל יום שהוא באותה שנת כניסה, לאותו אופק. אם השיטה לא מנצחת את שניהם, האיתותים לא מוסיפים מידע.</li>
       <li><b>מה חסר:</b> אין עמלות ולא החלקה; מכירה בסטופ מניחה סגירה ולא פתיחה למחרת; היקום הוא הרכב המדדים של היום, ולכן מניות שנפלו מהמדד לא נכללות (הטיית שרידות, שמייפה את התוצאות); האיתותים חופפים ולא מודל של תיק. המספרים טובים להשוואה בין הגדרות, פחות לחיזוי תשואה אבסולוטית.</li>
     </ul>
   </details>
@@ -86,7 +88,33 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
 'use strict';
 const $=s=>document.querySelector(s);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
-const st={tf:LS.get('smztrack.tf','d'),q:'',fx:'',fs:'date',shown:60};
+const st={tf:LS.get('smztrack.tf','d'),per:LS.get('smztrack.per','ytd'),q:'',fx:'',fs:'date',shown:60};
+const CUR={};
+function stats(list){
+  const closed=list.filter(x=>x.exit!=='open'); const n=closed.length;
+  if(!n) return {n:0,open:list.length};
+  const rets=closed.map(x=>x.ret), Rs=closed.map(x=>x.R).filter(x=>x!=null);
+  const wins=closed.filter(x=>x.ret>0), losses=closed.filter(x=>x.ret<=0);
+  const sum=a=>a.reduce((p,q)=>p+q,0), avg=a=>a.length?sum(a)/a.length:0;
+  const sorted=rets.slice().sort((a,b)=>a-b);
+  const gp=sum(wins.map(x=>x.ret)), gl=-sum(losses.map(x=>x.ret));
+  const sp=closed.filter(x=>x.spy!=null);
+  return {n,open:list.length-n,win:+(wins.length/n*100).toFixed(1),target:+(closed.filter(x=>x.exit==='target').length/n*100).toFixed(1),
+    stop:+(closed.filter(x=>x.exit==='stop').length/n*100).toFixed(1),avg:+avg(rets).toFixed(2),med:+sorted[n>>1].toFixed(2),
+    avgWin:+avg(wins.map(x=>x.ret)).toFixed(2),avgLoss:+avg(losses.map(x=>x.ret)).toFixed(2),avgR:Rs.length?+avg(Rs).toFixed(2):null,
+    sumR:Rs.length?+sum(Rs).toFixed(1):null,pf:gl>0?+(gp/gl).toFixed(2):null,bars:Math.round(avg(closed.map(x=>x.bars))),
+    spy:sp.length?+avg(sp.map(g=>g.spy)).toFixed(2):null,alpha:sp.length?+avg(sp.map(g=>g.ret-g.spy)).toFixed(2):null};
+}
+function periodFrom(){ const y=T.asOf.slice(0,4); if(st.per==='ytd') return y+'-01-01'; if(st.per==='12m'){ const d=new Date(T.asOf+'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear()-1); return d.toISOString().slice(0,10); } return '0000'; }
+function periodLabel(){ return st.per==='ytd'?'מתחילת '+T.asOf.slice(0,4):st.per==='12m'?'ב-12 החודשים האחרונים':'בכל ההיסטוריה'; }
+function compute(){
+  const from=periodFrom(); const L=T.signals.filter(g=>g.tf===st.tf&&g.date>=from); CUR.list=L; CUR.all=stats(L);
+  // baseline for the same period: the per-year "buy any day" averages, weighted by this period's signals per year
+  const by={}; for(const g of L){ by[g.date.slice(0,4)]=(by[g.date.slice(0,4)]||0)+1; } let bs=0,bn=0; const B=(T.base&&T.base[st.tf])||{}; for(const y of Object.keys(by)) if(B[y]!=null){ bs+=B[y]*by[y]; bn+=by[y]; } CUR.base=bn?+(bs/bn).toFixed(2):null;
+  const group=key=>{ const m={}; for(const g of L){ const k=key(g); if(k==null) continue; (m[k]=m[k]||[]).push(g); } const o={}; for(const k of Object.keys(m).sort()) o[k]=stats(m[k]); return o; };
+  CUR.score=group(g=>g.sc>=80?'80+':g.sc>=70?'70–79':g.sc>=60?'60–69':'<60'); CUR.status=group(g=>g.st); CUR.conf=group(g=>g.cf.slice().sort().join('+')||'none'); CUR.year=group(g=>g.date.slice(0,7));
+  const m={}; for(const g of L) if(g.exit!=='open'&&g.R!=null){ const k=g.xd.slice(0,7); m[k]=(m[k]||0)+g.R; } let c=0; CUR.curve=Object.keys(m).sort().map(k=>[k,+(c+=m[k]).toFixed(1),+m[k].toFixed(1)]);
+}
 let T=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f1=(n,dp)=>n==null?'–':(n>=0?'+':'−')+Math.abs(n).toFixed(dp==null?1:dp);
@@ -99,10 +127,10 @@ const CF={'bx':'BX בלבד','so':'Stoch בלבד','bx+so':'BX + Stoch',none:'ל
 const sg=n=>n==null?'':n>0?'up':n<0?'dn':'';
 
 function tiles(){
-  const a=T.summary.all[st.tf]; const base=a.base, spy=a.spy;
+  const a=CUR.all; const base=CUR.base, spy=a.spy;
   const tile=(k,v,s,cls)=>`<div class="tile"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
   $('#tiles').innerHTML=[
-    tile('איתותים שנסגרו',`<span class="num">${a.n}</span>`,`ועוד <span class="num">${a.open}</span> פתוחים · <span class="num">${T.tickers}</span> מניות`),
+    tile('איתותים שנסגרו',`<span class="num">${a.n}</span>`,`ועוד <span class="num">${a.open||0}</span> פתוחים · כניסות ${periodLabel()}`),
     tile('אחוז הצלחה',`<span class="num">${a.win}%</span>`,`יעד <span class="num">${a.target}%</span> · סטופ <span class="num">${a.stop}%</span>`, a.win>=50?'up':''),
     tile('תשואה ממוצעת לאיתות',`<span class="num">${pc(a.avg)}</span>`,`חציון <span class="num">${pc(a.med)}</span>`, sg(a.avg)),
     tile('R ממוצע',`<span class="num">${f1(a.avgR,2)}</span>`,`רווח ממוצע <span class="num">${pc(a.avgWin)}</span> · הפסד <span class="num">${pc(a.avgLoss)}</span>`, sg(a.avgR)),
@@ -111,10 +139,11 @@ function tiles(){
     tile('מכפיל רווח/הפסד',`<span class="num">${a.pf==null?'–':a.pf.toFixed(2)}</span>`,`סך רווחים חלקי סך הפסדים`, a.pf>1?'up':a.pf?'dn':''),
     tile('משך ממוצע',`<span class="num">${a.bars||'–'}</span>`,'ימי מסחר'),
   ].join('');
+  if(!a.n){ $('#verdict').innerHTML=`<b>אין איתותים סגורים ${periodLabel()} ב-${st.tf==='d'?'יומי':'שבועי'}.</b> ${a.open?`יש ${a.open} פתוחים שעדיין לא הגיעו ליעד, לסטופ או לאופק.`:''}`; return; }
   const good=a.n>=30&&a.avgR>0&&a.pf>1.3&&(a.alpha==null||a.alpha>0)&&(base==null||a.avg>base);
   const few=a.n<30;
-  $('#verdict').innerHTML=few?`<b>עדיין מעט מדי איתותים (${a.n}) כדי להסיק.</b> המספרים מתמלאים בכל סריקה יומית.`
-    :good?`<b>השיטה הראתה יתרון ב-${st.tf==='d'?'יומי':'שבועי'}:</b> R ממוצע חיובי (<span class="num">${f1(a.avgR,2)}</span>), מכפיל רווח/הפסד <span class="num">${a.pf.toFixed(2)}</span>, ותשואה שעוקפת גם את SPY באותו חלון וגם קנייה אקראית של אותן מניות. זה על ${a.n} איתותים סגורים, ללא עמלות, ובהטיית שרידות (ראו למטה).`
+  $('#verdict').innerHTML=few?`<b>עדיין מעט מדי איתותים סגורים (${a.n}) כדי להסיק.</b> ${a.avgR!=null?`בינתיים: R ממוצע <span class="num">${f1(a.avgR,2)}</span>, הצלחה <span class="num">${a.win}%</span>.`:''} המספרים מתמלאים בכל סריקה יומית.`
+    :good?`<b>השיטה הראתה יתרון ב-${st.tf==='d'?'יומי':'שבועי'}:</b> R ממוצע חיובי (<span class="num">${f1(a.avgR,2)}</span>), מכפיל רווח/הפסד <span class="num">${a.pf.toFixed(2)}</span>, ותשואה שעוקפת גם את SPY באותו חלון וגם קנייה אקראית של אותן מניות. זה על ${a.n} איתותים סגורים ${periodLabel()}, ללא עמלות, ובהטיית שרידות (ראו למטה).`
     :`<b>אין כאן עדיין יתרון ברור ב-${st.tf==='d'?'יומי':'שבועי'}.</b> ${a.avgR<=0?'ה-R הממוצע שלילי. ':''}${a.pf!=null&&a.pf<=1.3?'מכפיל הרווח/הפסד נמוך. ':''}${a.alpha!=null&&a.alpha<=0?'SPY עשה טוב יותר באותם חלונות. ':''}${base!=null&&a.avg<=base?'קנייה אקראית של אותן מניות נתנה תשואה דומה או טובה יותר. ':''}כדאי לבדוק את הפירוט למטה: לפעמים תת-קבוצה (ציון גבוה, אישור כפול) כן עובדת.`;
 }
 function table(el,obj,label){
@@ -123,7 +152,7 @@ function table(el,obj,label){
     keys.map(k=>{ const s=obj[k]; const nm=label==='אישור'?(CF[k]||k):label==='מיקום'?(ST[k]||k):k; return `<tr><td>${esc(nm)}</td><td class="v">${s.n}${s.open?`<span class="muted"> +${s.open}</span>`:''}</td><td class="v">${s.n?s.win+'%':'–'}</td><td class="v">${s.n?s.target+'%':'–'}</td><td class="v ${sg(s.avg)}">${s.n?pc(s.avg):'–'}</td><td class="v ${sg(s.avgR)}">${s.n?f1(s.avgR,2):'–'}</td><td class="v ${sg(s.sumR)}">${s.n?f1(s.sumR,1):'–'}</td><td class="v">${s.pf==null?'–':s.pf.toFixed(2)}</td></tr>`; }).join('')+'</table>';
 }
 function chart(){
-  const box=$('#chart'); const pts=T.curve[st.tf]||[]; if(pts.length<2){ box.innerHTML='<p class="muted">אין עדיין מספיק איתותים סגורים לעקומה.</p>'; return; }
+  const box=$('#chart'); const pts=CUR.curve||[]; if(pts.length<2){ box.innerHTML='<p class="muted">אין עדיין מספיק איתותים סגורים לעקומה.</p>'; return; }
   const W=Math.max(320,box.clientWidth-16), H=box.clientWidth<640?200:240, m={l:44,r:10,t:12,b:24};
   const ys=pts.map(p=>p[1]); let lo=Math.min(0,...ys), hi=Math.max(0,...ys); const pad=(hi-lo)*0.08||1; lo-=pad; hi+=pad;
   const x=i=>m.l+i/(pts.length-1)*(W-m.l-m.r), y=v=>m.t+(hi-v)/(hi-lo)*(H-m.t-m.b);
@@ -138,7 +167,7 @@ function chart(){
 }
 function log(){
   const q=st.q.trim().toUpperCase();
-  let L=T.signals.filter(g=>g.tf===st.tf&&(!q||g.s.startsWith(q))&&(!st.fx||g.exit===st.fx));
+  let L=CUR.list.filter(g=>(!q||g.s.startsWith(q))&&(!st.fx||g.exit===st.fx));
   const key={date:g=>g.date,ret:g=>g.ret,R:g=>g.R||0,sc:g=>g.sc}[st.fs]; L.sort((a,b)=>key(a)<key(b)?1:key(a)>key(b)?-1:0);
   $('#count').textContent=`${L.length} איתותים`;
   const rows=L.slice(0,st.shown);
@@ -148,8 +177,9 @@ function log(){
 }
 function render(){
   for(const b of document.querySelectorAll('[data-tf]')) b.setAttribute('aria-pressed',String(b.dataset.tf===st.tf));
-  tiles(); chart();
-  table($('#t-score'),T.summary.score[st.tf],'ציון'); table($('#t-status'),T.summary.status[st.tf],'מיקום'); table($('#t-conf'),T.summary.conf[st.tf],'אישור'); table($('#t-year'),T.summary.year[st.tf],'שנה');
+  for(const b of document.querySelectorAll('[data-per]')) b.setAttribute('aria-pressed',String(b.dataset.per===st.per));
+  compute(); tiles(); chart();
+  table($('#t-score'),CUR.score,'ציון'); table($('#t-status'),CUR.status,'מיקום'); table($('#t-conf'),CUR.conf,'אישור'); table($('#t-year'),CUR.year,'חודש כניסה');
   log();
 }
 function start(data){
@@ -157,7 +187,7 @@ function start(data){
   $('#sub').textContent=`נכון לסגירת ${heDate(T.asOf)} · ${T.tickers} מניות בגרעין הסריקה · ${T.signals.length} איתותים מאז ${T.signals.length?heDate(T.signals[T.signals.length-1].date):''}`;
   $('#foot').textContent=`כללי הסילוק: ${T.rules}. הסורק והמעקב הם חישוב מכני של כללי Smart Money Zones ואינם ייעוץ השקעות.`;
   render();
-  document.addEventListener('click',e=>{ const t=e.target.closest('[data-tf]'); if(t){ st.tf=t.dataset.tf; st.shown=60; LS.set('smztrack.tf',st.tf); render(); } });
+  document.addEventListener('click',e=>{ const t=e.target.closest('[data-tf]'); if(t){ st.tf=t.dataset.tf; st.shown=60; LS.set('smztrack.tf',st.tf); render(); return; } const p=e.target.closest('[data-per]'); if(p){ st.per=p.dataset.per; st.shown=60; LS.set('smztrack.per',st.per); render(); } });
   $('#q').addEventListener('input',e=>{ st.q=e.target.value; st.shown=60; log(); });
   $('#fx').addEventListener('change',e=>{ st.fx=e.target.value; st.shown=60; log(); });
   $('#fs').addEventListener('change',e=>{ st.fs=e.target.value; log(); });

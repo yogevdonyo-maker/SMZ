@@ -391,7 +391,8 @@
     }
     for (const tf of ['d', 'w']) if (open[tf]) settle(open[tf], 'open', daily[n].c, n, daily);
     // baseline: average forward return of buying on any day, same horizons
-    const base = {}; for (const tf of ['d', 'w']) { const h = HORIZON[tf]; let sum = 0, k = 0; for (let i = o.start; i + h <= n; i += 5) { sum += daily[i + h].c / daily[i].c - 1; k++; } base[tf] = k ? { ret: sum / k * 100, n: k } : null; }
+    // per entry year, so the page can compare a period's signals with buying any day of that same period
+    const base = {}; for (const tf of ['d', 'w']) { const h = HORIZON[tf]; const by = {}; for (let i = o.start; i + h <= n; i += 5) { const y = day(daily[i].t).slice(0, 4); const r = daily[i + h].c / daily[i].c - 1; (by[y] = by[y] || { sum: 0, n: 0 }).sum += r * 100; by[y].n++; } base[tf] = Object.keys(by).length ? by : null; }
     return { signals, base };
   }
   function settle(sg, reason, price, i, daily) {
