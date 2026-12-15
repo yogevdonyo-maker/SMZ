@@ -341,13 +341,17 @@
     for (const r of rows) {
       if (r.t === asOf && r._dt && r._dt.length > cal.d.length) cal.d = r._dt;
       if (r.t === asOf && r._wt && r._wt.length > cal.w.length) cal.w = r._wt;
-      delete r._dt; delete r._wt;
+      r._dts = r._dt; delete r._dt; delete r._wt;
     }
     for (const r of rows) for (const tf of ['d', 'w']) {
       const a = r[tf]; if (!a) continue; const p = prev[r.s] && prev[r.s][tf];
       a.since = p && p.g === a.g && p.since ? p.since : r.t;
       if (p && p.g !== a.g) a.was = p.g;
+      // sp: the close on the day this grade began (the entry price of a confirmed entry), looked up in the chart series
+      const k = r._dts ? r._dts.indexOf(a.since) : -1;
+      a.sp = k >= 0 ? r.cd[k] : (p && p.g === a.g && p.sp != null ? p.sp : r.p);
     }
+    for (const r of rows) delete r._dts;
     rows.sort((x, y) => x.s < y.s ? -1 : 1);
     return Object.assign({ v: CFG.version, asOf, generated: new Date().toISOString(), cal,
       cfg: { inst: CFG.inst, smzTop: CFG.smzTop, smzBot: CFG.smzBot, entry1: CFG.entry1, entry2: CFG.entry2, ext1: CFG.ext1, ext2: CFG.ext2, minRR: CFG.minRR, oversold: CFG.oversold, extreme: CFG.extreme }, rows }, info || {});
