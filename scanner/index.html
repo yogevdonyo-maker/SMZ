@@ -164,6 +164,7 @@ details.how li{ margin-bottom:5px; }
 @media (min-width:981px){ .row .st, .row .nums{ display:contents; } }
 @media (prefers-reduced-motion:no-preference){ .row, .chip{ transition:background-color .12s; } }
 .head .tracklink{ margin-inline-start:auto; font-size:13px; color:var(--blue); text-decoration:none; border:1px solid var(--line); border-radius:var(--radius); padding:5px 10px; background:var(--bg2); } .head .tracklink:hover{ border-color:var(--blue); }
+.warn{ color:var(--amber); }
 </style>
 </head>
 <body>
@@ -250,7 +251,7 @@ const G={
   E:{t:'יצאה מהאזור',h:'נגעה באזור וחזרה מעליו',act:'המחיר נגע באזור לאחרונה וכבר עלה מעליו. כניסה חדשה רק בחזרה לאזור.'},
   N:{t:'מעל האזור',h:'רחוקה מהאזור',act:'המחיר רחוק מעל האזורים. ממתינים לתיקון.'}
 };
-const WHY={conf:'אישור: BX Trender עדיין יורד וה-Stochastic RSI השבועי לא במכירת יתר',rr:'יחס סיכוי/סיכון נמוך מ-3',htf:'המבנה השבועי אינו עולה',under:'המחיר סגר פעם אחת מתחת לשפל הטווח. סגירה נוספת שוברת את המבנה'};
+const WHY={conf:'אישור: BX Trender עדיין יורד וה-Stochastic RSI השבועי לא במכירת יתר',rr:'יחס סיכוי/סיכון נמוך מ-3',htf:'המבנה השבועי אינו עולה',under:'המחיר סגר פעם אחת מתחת לשפל הטווח. סגירה נוספת שוברת את המבנה',deep:'עמוק מדי: המחיר תיקן יותר מ-90% מהרגל. זו ירידה, לא תיקון, עד שהמחיר יחזור מעל הרמה הזו'};
 const ST={smz:'ב-Smart Money Zone',deep:'דיסקאונט עמוק, מתחת ל-SMZ',under:'מתחת לשפל הטווח',inst:'באזור המוסדי',near:'קרוב לאזור',bounce:'יצא מהאזור',premium:'מעל האזורים'};
 const ORDER=['A','B','C','D','E','N'];
 const TRIG={flip:'התהפך לירוק',hl:'שפל עולה',up:'ירוק ועולה',none:'יורד'};
@@ -275,7 +276,7 @@ const posPct=(a,p)=>Math.max(0,Math.min(100,(p-a.lo)/(a.hi-a.lo)*100));
 function liveLine(r,a){
   const q=liveOf(r); if(!q) return '<small>אין כרגע מחיר חדש מהסגירה האחרונה</small>';
   const Z=lv(a); let extra='';
-  if(q.p>a.ss&&q.p<=Z.inst){ extra=` · <small>סיכוי/סיכון מכאן <span class="num">${((Z.t1-q.p)/(q.p-a.ss)).toFixed(1)}</span></small>`; }
+  if(q.p>a.ss&&q.p<=Z.inst){ extra=` · <small>סיכוי/סיכון מכאן <span class="num">${(((a.t1||Z.t1)-q.p)/(q.p-a.ss)).toFixed(1)}</span></small>`; }
   const range=q.lo!=null&&q.hi!=null?` · <small>טווח יומי <span class="num">${fmt(q.lo)}–${fmt(q.hi)}</span></small>`:'';
   return `<span class="num">${fmt(q.p)}</span> <small><span class="num">${pct((q.p/r.p-1)*100,2)}</span> מהסגירה · ${clock(q.t)}${q.ws?' · זרם רציף':''}</small>${range}${extra}`;
 }
@@ -339,8 +340,8 @@ function rowHTML(r){
     <span class="nums">
       <span><span class="k">SMZ</span><span class="num">${fmt(Z.smzBot)}–${fmt(Z.smzTop)}</span></span>
       <span><span class="k">סטופ</span><span class="num">${fmt(stopOf(a))}</span></span>
-      <span><span class="k">יעד</span><span class="num">${fmt(Z.t1)}</span></span>
-      <span><span class="k">סיכוי/סיכון</span><span class="num">${a.rr==null?'–':a.rr.toFixed(1)}</span></span>
+      <span><span class="k">יעד</span><span class="num">${fmt(a.t1||Z.t1)}</span></span>
+      <span><span class="k">סיכוי/סיכון</span><span class="num${a.far?' warn':''}" title="${a.far?'יחס מופרז: היעד רחוק מכדי להיות רלוונטי':''}">${a.rr==null?'–':a.rr.toFixed(1)}${a.far?' ⚠':''}</span></span>
       <span class="bx"><span class="k">אישור</span>${bx}</span>
       <span class="score num"><span class="k">ציון </span>${a.sc}</span>
     </span>
@@ -348,7 +349,7 @@ function rowHTML(r){
 }
 function detailHTML(r){
   const a=r[st.tf], g=gOf(a), Z=lv(a), other=st.tf==='d'?r.w:r.d, otherName=st.tf==='d'?'שבועי':'יומי';
-  const en=a.en, risk=(en-a.ss)/en*100, up=(Z.t1-en)/en*100;
+  const en=a.en, T1=a.t1||Z.t1, deepT=a.t1!=null&&Math.abs(a.t1-Z.t1)>1e-9, risk=(en-a.ss)/en*100, up=(T1-en)/en*100;
   const inr=['inst','smz','deep','under'].includes(a.st);
   const bxTxt=a.bx?`${TRIG[a.bx[2]]} <small class="num">(${a.bx[0]>0?'+':''}${a.bx[0]})</small>`:'–';
   const so=r.so==null?'–':`<span class="num">${r.so.toFixed(0)}</span> <small>${soTxt(r.so)||'לא במכירת יתר'}</small>`;
@@ -382,9 +383,9 @@ function detailHTML(r){
         <div class="sep"></div>
         <dt>סטופ מבני</dt><dd><span class="num">${fmt(a.ss)}</span> <small>סגירה מתחת לשפל הטווח</small></dd>
         ${a.sl!=null?`<dt>סטופ צמוד</dt><dd><span class="num">${fmt(a.sl)}</span> <small>סגירה מתחת ל-SMZ · אגרסיבי</small></dd>`:''}
-        <dt>יעד 1</dt><dd><span class="num">${fmt(Z.t1)}</span> <small>שיא הטווח · <span class="num">${pct(up,0)}</span></small></dd>
-        <dt>יעד 2 · יעד 3</dt><dd><span class="num">${fmt(Z.t2)}</span> · <span class="num">${fmt(Z.t3)}</span> <small>הרחבות 1.272 / 1.618</small></dd>
-        <dt>סיכוי/סיכון</dt><dd><span class="num">${a.rr==null?'–':a.rr.toFixed(1)}</span> <small>ליעד 1 מול הסטופ המבני · סיכון <span class="num">${risk.toFixed(0)}%</span>${inr?'':' · מחושב מהלימיט'}</small></dd>
+        <dt>יעד 1</dt><dd><span class="num">${fmt(T1)}</span> <small>${deepT?'תחתית ה-SMZ, האזור שממנו המחיר נפל':'שיא הטווח'} · <span class="num">${pct(up,0)}</span></small></dd>
+        ${deepT?`<dt>יעד 2 · יעד 3</dt><dd><span class="num">${fmt(Z.t1)}</span> · <span class="num">${fmt(Z.t2)}</span> <small>שיא הטווח · הרחבה 1.272</small></dd>`:`<dt>יעד 2 · יעד 3</dt><dd><span class="num">${fmt(Z.t2)}</span> · <span class="num">${fmt(Z.t3)}</span> <small>הרחבות 1.272 / 1.618</small></dd>`}
+        <dt>סיכוי/סיכון</dt><dd><span class="num">${a.rr==null?'–':a.rr.toFixed(1)}</span> <small>ליעד 1 מול הסטופ המבני · סיכון <span class="num">${risk.toFixed(0)}%</span>${inr?'':' · מחושב מהלימיט'}${a.far?' · <b class="warn">⚠ יחס מופרז: היעד רחוק מכדי להיות רלוונטי</b>':''}</small></dd>
         <div class="sep"></div>
         ${vol}${pb}${oth}${outer}
       </dl>
@@ -412,17 +413,17 @@ function drawChart(box,r){
   const a=r[st.tf], Z=lv(a), S=seriesOf(r), cal=(SCAN.cal||{})[st.tf]||[];
   if(!S){ box.innerHTML=`<p class="muted" style="margin:0;direction:rtl">${S===undefined?'טוען את הגרף…':'הגרף אינו זמין'+(INLINE?' בעותק הזה – <a href="'+SITE+'#'+encodeURIComponent(r.s)+'" target="_blank" rel="noopener">לגרסה באתר</a>':'')}</p>`; return; }
   const ser=st.tf==='d'?S.cd:S.cw;
-  const stop=stopOf(a), W=Math.max(300,box.clientWidth), H=box.clientWidth<520?240:290, m={l:8,r:104,t:14,b:22};
+  const stop=stopOf(a), T1=a.t1||Z.t1, W=Math.max(300,box.clientWidth), H=box.clientWidth<520?240:290, m={l:8,r:104,t:14,b:22};
   const c=cur(r), lp=c.q?c.p:null;
   const dates=cal.slice(-ser.length); const n=ser.length;
-  let lo=Math.min(Math.min.apply(null,ser),stop), hi=Math.max(Math.max.apply(null,ser),Z.t1); if(lp!=null){ lo=Math.min(lo,lp); hi=Math.max(hi,lp); } const pad=(hi-lo)*0.06; lo-=pad; hi+=pad;
+  let lo=Math.min(Math.min.apply(null,ser),stop), hi=Math.max(Math.max.apply(null,ser),T1); if(lp!=null){ lo=Math.min(lo,lp); hi=Math.max(hi,lp); } const pad=(hi-lo)*0.06; lo-=pad; hi+=pad;
   const x=i=>m.l+(n<2?0:i/(n-1))*(W-m.l-m.r), y=v=>m.t+(hi-v)/(hi-lo)*(H-m.t-m.b);
   const path=ser.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
   const band=(top,bot,fill)=>`<rect x="${m.l}" y="${y(top).toFixed(1)}" width="${W-m.l-m.r}" height="${Math.max(1,y(bot)-y(top)).toFixed(1)}" fill="var(${fill})"/>`;
   const hline=(v,c,dash)=>`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(${c})" stroke-width="1" ${dash?'stroke-dasharray="4 3"':''}/>`;
   // right-edge labels, pushed apart so they never overlap
   const sh=r.vp&&r.vp.sh!=null&&r.vp.sh>lo&&r.vp.sh<Z.smzBot&&r.vp.sh>stop?r.vp.sh:null;
-  const labs=[{v:Z.t1,t:'יעד 1',c:'--up'},{v:Z.inst,t:'מוסדי',c:'--blue'},{v:Z.smzTop,t:'SMZ',c:'--smz'},{v:stop,t:'סטופ',c:'--down'}].concat(sh!=null?[{v:sh,t:'נפח',c:'--muted'}]:[]).concat([{v:c.p,t:lp!=null?'עכשיו':'מחיר',c:'--text',b:1}])
+  const labs=[{v:T1,t:'יעד 1',c:'--up'},{v:Z.inst,t:'מוסדי',c:'--blue'},{v:Z.smzTop,t:'SMZ',c:'--smz'},{v:stop,t:'סטופ',c:'--down'}].concat(sh!=null?[{v:sh,t:'נפח',c:'--muted'}]:[]).concat([{v:c.p,t:lp!=null?'עכשיו':'מחיר',c:'--text',b:1}])
     .map(o=>Object.assign(o,{y:y(o.v)})).sort((p,q)=>p.y-q.y);
   for(let i=1;i<labs.length;i++) if(labs[i].y-labs[i-1].y<13) labs[i].y=labs[i-1].y+13;
   for(let i=labs.length-2;i>=0;i--){ if(labs[i+1].y>H-m.b){ labs[i+1].y=H-m.b; } if(labs[i+1].y-labs[i].y<13) labs[i].y=labs[i+1].y-13; }
@@ -434,7 +435,7 @@ function drawChart(box,r){
   box.dataset.busy='';
   box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="height:${H}px" role="img" aria-label="גרף מחיר של ${esc(r.s)} עם אזורי הכניסה">
     ${band(Z.inst,Z.smzTop,'--inst-bg')}${band(Z.smzTop,Z.smzBot,'--smz-bg')}
-    ${hline(Z.t1,'--up',1)}${hline(stop,'--down',1)}${sh!=null?`<line x1="${m.l}" x2="${W-m.r}" y1="${y(sh).toFixed(1)}" y2="${y(sh).toFixed(1)}" stroke="var(--dim)" stroke-width="1" stroke-dasharray="1 4"/>`:''}
+    ${hline(T1,'--up',1)}${hline(stop,'--down',1)}${sh!=null?`<line x1="${m.l}" x2="${W-m.r}" y1="${y(sh).toFixed(1)}" y2="${y(sh).toFixed(1)}" stroke="var(--dim)" stroke-width="1" stroke-dasharray="1 4"/>`:''}
     <line x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}" stroke="var(--line2)" stroke-width="1"/>
     <path d="${path}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     ${mark(a.lt,a.lo,false)}${mark(a.ht,a.hi,true)}

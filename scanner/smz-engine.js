@@ -23,7 +23,7 @@
   'use strict';
 
   const CFG = {
-    version: 2,
+    version: 3,
     d: { strength: 10, lookback: 520, minLegAtr: 6, minLegPct: 0.12, nearAtr: 1.5, recent: 15, chart: 260, breakCloses: 2, gap: 5 },
     w: { strength: 6, lookback: 270, minLegAtr: 3, minLegPct: 0.25, nearAtr: 1.5, recent: 8, chart: 200, breakCloses: 2, gap: 2, cycle: 104 },
     inst: 0.618, smzTop: 0.786, smzBot: 0.826,   // retracement levels
@@ -31,6 +31,8 @@
     stopPct: 0.02,                               // a stop level sits 2% under the swing low (or under the SMZ); it is acted on at a close
     ext1: 1.272, ext2: 1.618,
     minRR: 3,                                    // "at least $3 of upside for every $1 of risk"
+    deepMax: 0.90,                               // below the SMZ a retracement deeper than this is no longer a buy (grade B, "deep") until price is back above it
+    maxRR: 15,                                   // a ratio above this is a warning that the target has lost touch with the price, not an advantage
     oversold: 20, extreme: 5,                    // weekly Stochastic RSI %K
     vpBins: 60, vpWindow: 520, vpShelf: 2, vpThin: 0.7, vpLane: 0.08,   // volume profile: bins, daily bars, shelf = 2x the average bin, thin = under 0.7x
   };
@@ -234,6 +236,9 @@
     const tight = Z.smzBot * (1 - CFG.stopPct);
     const stopTight = entry > tight ? tight : null;      // only exists while price is above the SMZ floor
     const risk = entry - stopStruct;
+    // target 1: the range high, except for a deep entry under the SMZ, where the first target is the SMZ itself (the zone price fell out of)
+    const t1 = status === 'deep' || status === 'under' ? Z.smzBot : Z.t1;
+    const rr = risk > 0 ? (t1 - entry) / risk : null;
 
     return {
       tf, status, price: c, atr: a,
@@ -241,8 +246,8 @@
       z: Z, outer: outer ? { low: outer.low, lowT: bars[outer.lowI].t, high: outer.high, highT: bars[outer.highI].t } : null,
       pos, touches: eps.length, sinceTouch: sinceInst, prior,
       bx: bs, bxLong: isFinite(bl) ? { v: +bl.toFixed(1), rising: bl > blp } : null, soW, conf,
-      plan: { entry, stopStruct, stopTight, rr: risk > 0 ? (Z.t1 - entry) / risk : null,
-        riskPct: risk > 0 ? risk / entry * 100 : null, upPct: (Z.t1 - entry) / entry * 100 },
+      plan: { entry, stopStruct, stopTight, t1, rr, far: rr != null && rr > CFG.maxRR,
+        riskPct: risk > 0 ? risk / entry * 100 : null, upPct: (t1 - entry) / entry * 100 },
     };
   }
 
@@ -258,6 +263,7 @@
     if (!r) return null; r.why = [];
     if (r.status === 'smz' || r.status === 'deep' || r.status === 'under') {
       if (r.status === 'under') r.why.push('under');
+      if (r.status === 'deep' && r.pos > CFG.deepMax) r.why.push('deep');
       if (!r.conf.length) r.why.push('conf');
       if (!(r.plan.rr >= CFG.minRR)) r.why.push('rr');
       if (!htfOk) r.why.push('htf');
@@ -275,7 +281,7 @@
     s += { smz: 30, deep: 28, under: 12, inst: 10 + depth * 8, near: 8, bounce: 6, premium: 0 }[r.status] || 0;
     if (r.bx) s += r.bx.trigger === 'flip' ? 18 : r.bx.trigger === 'hl' ? 14 : r.bx.trigger === 'up' ? 4 : 0;
     if (r.soW != null) s += r.soW < CFG.extreme ? 12 : r.soW < CFG.oversold ? 8 : 0;
-    if (r.plan.rr != null) s += Math.max(0, Math.min(15, r.plan.rr * 2.5));
+    if (r.plan.rr != null && !r.plan.far) s += Math.max(0, Math.min(15, r.plan.rr * 2.5));
     if (r.tf === 'd' && htfOk) s += 8;
     if (other) s += (other.status === 'smz' || other.status === 'deep') ? 6 : other.status === 'inst' ? 3 : 0;
     if (r.prior && r.prior.pct >= 20) s += 5;
@@ -307,7 +313,7 @@
       fl: a.leg.floor < a.leg.low ? px(a.leg.floor) : null,
       atr: px(a.atr), pos: +a.pos.toFixed(3), tc: a.touches, ago: a.sinceTouch,
       bx: a.bx ? [a.bx.v, a.bx.rising ? 1 : 0, a.bx.trigger, a.bx.age] : null, bl: a.bxLong ? [a.bxLong.v, a.bxLong.rising ? 1 : 0] : null, cf: a.conf,
-      en: px(a.plan.entry), ss: px(a.plan.stopStruct), sl: px(a.plan.stopTight), rr: a.plan.rr == null ? null : +a.plan.rr.toFixed(1),
+      en: px(a.plan.entry), ss: px(a.plan.stopStruct), sl: px(a.plan.stopTight), t1: px(a.plan.t1), far: a.plan.far ? 1 : 0, rr: a.plan.rr == null ? null : +a.plan.rr.toFixed(1),
       pb: a.prior ? [day(a.prior.t), Math.round(a.prior.pct)] : null,
       ol: a.outer ? px(a.outer.low) : null, oh: a.outer ? px(a.outer.high) : null };
   }
@@ -376,7 +382,7 @@
         const a = r[tf]; const g = a ? a.grade : null;
         if (g === 'A' && prevG[tf] !== 'A' && !open[tf]) {
           const sig = { s: sym, n: meta.name || sym, tf, date: day(daily[i].t), i, g, sc: a.score, st: a.status, cf: a.conf.slice(), so: r.soW == null ? null : +r.soW.toFixed(0),
-            entry: px(daily[i].c), stop: px(a.plan.stopStruct), t1: px(a.leg.high), t2: px(a.z.t2), rr: a.plan.rr == null ? null : +a.plan.rr.toFixed(1), lo: px(a.leg.low), hi: px(a.leg.high) };
+            entry: px(daily[i].c), stop: px(a.plan.stopStruct), t1: px(a.plan.t1), t2: px(a.leg.high), rr: a.plan.rr == null ? null : +a.plan.rr.toFixed(1), lo: px(a.leg.low), hi: px(a.leg.high) };
           signals.push(sig); open[tf] = sig;
         }
         prevG[tf] = g;
