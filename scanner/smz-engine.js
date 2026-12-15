@@ -333,7 +333,9 @@
   // carry over "since when does it hold this grade" from the previous scan
   function buildScan(rows, prevScan, info) {
     const prev = {}; if (prevScan && prevScan.rows) for (const r of prevScan.rows) prev[r.s] = r;
-    let asOf = null; for (const r of rows) if (r.t && (!asOf || r.t > asOf)) asOf = r.t;
+    // as-of = the close date most tickers share (24/7 symbols such as BTC-USD carry a later date and must not move it)
+    const cnt = {}; for (const r of rows) if (r.t) cnt[r.t] = (cnt[r.t] || 0) + 1;
+    let asOf = null; for (const t of Object.keys(cnt)) if (!asOf || cnt[t] > cnt[asOf] || (cnt[t] === cnt[asOf] && t > asOf)) asOf = t;
     // every ticker trades on the same days, so the chart dates are stored once (from the longest up-to-date series)
     const cal = { d: [], w: [] };
     for (const r of rows) {
