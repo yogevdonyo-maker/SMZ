@@ -202,4 +202,5 @@ function buildTrack(T, asOf) {
   sigs.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.s < b.s ? -1 : 1);
   return { v: 2, asOf, generated: new Date().toISOString(), tickers: T.n, horizon: SMZ.HORIZON, base, rules: 'entry at the close of the first A day · exit on a close below the structural stop, at target 1 when the high reaches it, or at the horizon · no slippage or costs · current universe only (survivorship bias)', summary, curve, signals: sigs };
 }
-main().catch(e => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
+module.exports = { loadUniverse, yahooBars, buildTrack };

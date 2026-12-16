@@ -163,7 +163,7 @@ details.how li{ margin-bottom:5px; }
 }
 @media (min-width:981px){ .row .st, .row .nums{ display:contents; } }
 @media (prefers-reduced-motion:no-preference){ .row, .chip{ transition:background-color .12s; } }
-.head .tracklink{ margin-inline-start:auto; font-size:13px; color:var(--blue); text-decoration:none; border:1px solid var(--line); border-radius:var(--radius); padding:5px 10px; background:var(--bg2); } .head .tracklink:hover{ border-color:var(--blue); }
+.head .tracklink{ font-size:13px; color:var(--blue); text-decoration:none; border:1px solid var(--line); border-radius:var(--radius); padding:5px 10px; background:var(--bg2); } .head .tracklink:hover{ border-color:var(--blue); } .head .tracklink:first-of-type{ margin-inline-start:auto; }
 .warn{ color:var(--amber); }
 .tag.new{ background:var(--up-bg); color:var(--up); font-weight:600; } .stc{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:2px; } .since{ color:var(--dim); font-size:11px; white-space:nowrap; } .since.new{ color:var(--up); }
 </style>
@@ -175,6 +175,7 @@ details.how li{ margin-bottom:5px; }
     <span class="sub" id="sub">טוען נתונים…</span>
     <span class="live" id="live" hidden></span>
     <a class="tracklink" href="track/" title="כל האיתותים שהסורק נתן בעבר, משוחזרים ומסולקים לפי כללי השיטה">📈 מעקב ביצועים</a>
+    <a class="tracklink" href="insights/" title="סוכן AI שמנתח את התוצאות, עוקב אחרי דיקרלו ב-X ומציע שיפורים">🧠 תובנות AI</a>
   </header>
 
   <div class="hashbar" id="hashbar" hidden></div>

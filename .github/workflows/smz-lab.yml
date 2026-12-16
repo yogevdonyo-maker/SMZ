@@ -1,0 +1,43 @@
+name: SMZ lab
+
+# Replays the track record under alternative rule settings (CFG overrides) and publishes the comparison
+# to scanner/data/lab/<name>.json. Dispatched by the insights agent or by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: result file name (scanner/data/lab/<name>.json)
+        required: true
+        default: lab
+      variants:
+        description: 'JSON: {"variantName": {CFG overrides}, ...}'
+        required: true
+        default: '{"base":{}}'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smz-lab
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Replay the variants
+        run: node scanner/lab.js --indexes-only --name "${{ github.event.inputs.name }}" --variants '${{ github.event.inputs.variants }}'
+      - name: Publish
+        run: |
+          git config user.name "smz-lab"
+          git config user.email "actions@users.noreply.github.com"
+          git add scanner/data/lab
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "lab: ${{ github.event.inputs.name }}"
+          git pull --rebase origin main
+          git push

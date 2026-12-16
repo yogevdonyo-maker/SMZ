@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>תובנות AI · Smart Money Zones</title>
+<meta name="claude:search" content="יומן תובנות של סוכן AI שמנתח את תוצאות סורק Smart Money Zones: מה עבד ומה לא באיתותים האחרונים, ניסויים על כללי השיטה, מה פיטר דיקרלו פרסם ב-X, והמלצות לשיפור הכניסות. AI insights journal for the SMZ scanner.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap">
+<style>
+/* layout: the newest entry open at the top, older entries collapsed below. same tokens as the scanner. */
+:root{ --bg:#ffffff; --bg2:#f8f9fd; --panel:#f0f3fa; --line:#e0e3eb; --line2:#d1d4dc; --text:#131722; --muted:#6a6d78; --dim:#9598a1;
+  --up:#089981; --down:#f23645; --blue:#2962ff; --amber:#b86e00; --smz:#8e24aa; --up-bg:rgba(8,153,129,.12); --down-bg:rgba(242,54,69,.10); --blue-bg:rgba(41,98,255,.11); --amber-bg:rgba(224,138,0,.14); --radius:6px; --font:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#131722; --bg2:#181c27; --panel:#1e222d; --line:#2a2e39; --line2:#363a45; --text:#d1d4dc; --muted:#8b8f9c; --dim:#5d616e; --up:#26a69a; --down:#ef5350; --blue:#5b8cff; --amber:#ffb74d; --smz:#ce93d8; --up-bg:rgba(38,166,154,.16); --down-bg:rgba(239,83,80,.14); --blue-bg:rgba(91,140,255,.16); --amber-bg:rgba(255,183,77,.14); color-scheme:dark; } }
+:root[data-theme="dark"]{ --bg:#131722; --bg2:#181c27; --panel:#1e222d; --line:#2a2e39; --line2:#363a45; --text:#d1d4dc; --muted:#8b8f9c; --dim:#5d616e; --up:#26a69a; --down:#ef5350; --blue:#5b8cff; --amber:#ffb74d; --smz:#ce93d8; --up-bg:rgba(38,166,154,.16); --down-bg:rgba(239,83,80,.14); --blue-bg:rgba(91,140,255,.16); --amber-bg:rgba(255,183,77,.14); color-scheme:dark; }
+:root{ padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+*,*::before,*::after{ box-sizing:border-box; }
+body{ margin:0; background:var(--bg); color:var(--text); font-family:var(--font); font-size:14.5px; line-height:1.55; }
+.app{ max-width:880px; margin:0 auto; padding-block:18px 48px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:14px; }
+.num{ direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums; }
+h1{ margin:0; font-size:20px; font-weight:700; } h2{ margin:0; font-size:16px; font-weight:700; } h3{ margin:14px 0 6px; font-size:14px; font-weight:700; color:var(--muted); text-transform:none; }
+.head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; } .head .sub{ color:var(--muted); font-size:13px; } .head nav{ margin-inline-start:auto; display:flex; gap:12px; } .head a{ color:var(--blue); font-size:13px; text-decoration:none; }
+.entry{ border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); }
+.entry summary{ cursor:pointer; list-style:none; padding:12px 14px; display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; } .entry summary::-webkit-details-marker{ display:none; }
+.entry summary .d{ font-weight:700; } .entry summary .t{ flex:1 1 auto; min-width:0; } .entry summary .k{ color:var(--muted); font-size:12.5px; }
+.entry .body{ padding:0 14px 14px; border-top:1px solid var(--line); }
+.verdict{ background:var(--panel); border-radius:var(--radius); padding:10px 12px; margin-top:12px; font-weight:500; max-width:80ch; }
+ul{ margin:4px 0 0; padding-inline-start:20px; max-width:80ch; } li{ margin-bottom:5px; }
+.pill{ display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:500; margin-inline-start:6px; vertical-align:middle; }
+.pill.proposed{ background:var(--amber-bg); color:var(--amber); } .pill.applied,.pill.approved{ background:var(--up-bg); color:var(--up); } .pill.rejected{ background:var(--down-bg); color:var(--down); } .pill.testing{ background:var(--blue-bg); color:var(--blue); }
+.exp{ border:1px solid var(--line); border-radius:var(--radius); padding:8px 12px; margin-top:6px; background:var(--bg); } .exp b{ display:block; } .exp .res{ color:var(--muted); font-size:13px; }
+.x{ border-inline-start:3px solid var(--smz); padding:4px 10px; margin-top:6px; background:var(--bg); border-radius:0 var(--radius) var(--radius) 0; } .x .m{ color:var(--muted); font-size:12.5px; } .x a{ color:var(--blue); }
+code{ font-size:12.5px; background:var(--panel); padding:1px 5px; border-radius:4px; direction:ltr; unicode-bidi:isolate; }
+.empty{ color:var(--muted); border:1px dashed var(--line2); border-radius:var(--radius); padding:16px; }
+details.how{ border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); padding:10px 14px; } details.how summary{ cursor:pointer; font-weight:600; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head"><h1>תובנות AI · Smart Money Zones</h1><span class="sub" id="sub">טוען…</span><nav><a href="../track/">מעקב ביצועים</a><a href="../">← לסורק</a></nav></header>
+  <div id="list"></div>
+  <details class="how"><summary>מה הסוכן עושה</summary>
+    <ul>
+      <li>רץ פעמיים ביום (בוקר אחרי הסריקה היומית, ואחר הצהריים לפני פתיחת וול סטריט) כמשימה מתוזמנת ב-Claude.</li>
+      <li>קורא את תוצאות הסריקה ואת מעקב הביצועים: מה קרה לאיתותים הפתוחים, אילו כניסות עבדו ואילו לא, לפי ציון, אישור, עומק התיקון ומסגרת זמן.</li>
+      <li>סורק את מה שפיטר דיקרלו פרסם לאחרונה ב-X: מניות, רמות, וכל אמירה על כללי השיטה, ומשווה לסורק.</li>
+      <li>כשיש השערה (למשל "כניסות עם ציון מתחת ל-60 לא שוות את זה"), מריץ ניסוי: שחזור מלא של ההיסטוריה בכללים חלופיים (<code>smz-lab.yml</code>), ומדווח על ההבדל.</li>
+      <li>לא משנה את כללי הסורק בעצמו. כל שינוי מוצע כהמלצה, ומיושם רק אחרי אישור בצ'אט.</li>
+    </ul>
+  </details>
+</div>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const heDate=d=>{ if(!d) return ''; const [y,m,dd]=d.slice(0,10).split('-'); return `${+dd}.${+m}.${y}`; };
+const ST={proposed:'הצעה',testing:'בבדיקה',approved:'אושר',applied:'יושם',rejected:'נדחה'};
+// light inline markup: **bold**, `code`, $TICKER
+const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>').replace(/\$([A-Z][A-Z0-9.-]{0,6})\b/g,'<b class="num">$$$1</b>');
+function list(items){ return items&&items.length?`<ul>${items.map(i=>`<li>${md(i)}</li>`).join('')}</ul>`:'<p class="empty">אין</p>'; }
+function entry(e,i){
+  const secs=(e.sections||[]).map(s=>`<h3>${esc(s.h)}</h3>${list(s.items)}`).join('');
+  const exps=(e.experiments||[]).length?`<h3>ניסויים</h3>${e.experiments.map(x=>`<div class="exp"><b>${md(x.name)}${x.status?`<span class="pill ${esc(x.status)}">${ST[x.status]||esc(x.status)}</span>`:''}</b>${x.hypothesis?`<div>השערה: ${md(x.hypothesis)}</div>`:''}${x.result?`<div class="res">תוצאה: ${md(x.result)}</div>`:''}${x.verdict?`<div>מסקנה: ${md(x.verdict)}</div>`:''}${x.file?`<div class="res"><a href="../data/lab/${esc(x.file)}">${esc(x.file)}</a></div>`:''}</div>`).join('')}`:'';
+  const recs=(e.recommendations||[]).length?`<h3>המלצות</h3><ul>${e.recommendations.map(r=>`<li>${md(r.text)}${r.status?`<span class="pill ${esc(r.status)}">${ST[r.status]||esc(r.status)}</span>`:''}${r.cfg?` <code>${esc(JSON.stringify(r.cfg))}</code>`:''}</li>`).join('')}</ul>`:'';
+  const dc=(e.dicarlo||[]).length?`<h3>דיקרלו ב-X</h3>${e.dicarlo.map(x=>`<div class="x"><div class="m"><span class="num">${heDate(x.date)}</span>${x.ticker?` · <b class="num">$${esc(x.ticker)}</b>`:''}${x.url?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">לפוסט</a>`:''}</div><div>${md(x.text)}</div>${x.note?`<div class="m">מול הסורק: ${md(x.note)}</div>`:''}</div>`).join('')}`:'';
+  return `<details class="entry" ${i===0?'open':''}><summary><span class="d num">${heDate(e.date)}</span><span class="t">${esc(e.title||'')}</span><span class="k">${esc(e.run||'')}</span></summary><div class="body">${e.verdict?`<div class="verdict">${md(e.verdict)}</div>`:''}${secs}${exps}${recs}${dc}</div></details>`;
+}
+function start(J){
+  const E=(J.entries||[]).slice().sort((a,b)=>a.date<b.date?1:-1);
+  $('#sub').textContent=E.length?`${E.length} רשומות · אחרונה ${heDate(E[0].date)}`:'';
+  $('#list').innerHTML=E.length?E.map(entry).join(''):'<div class="empty">עדיין אין תובנות. הרשומה הראשונה תיכתב בריצה הבאה של הסוכן.</div>';
+}
+fetch('../data/insights.json',{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(start).catch(()=>{ $('#sub').textContent=''; $('#list').innerHTML='<div class="empty">עדיין אין תובנות. הרשומה הראשונה תיכתב בריצה הבאה של הסוכן.</div>'; });
+})();
+</script>
+</body>
+</html>
