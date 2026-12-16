@@ -506,7 +506,7 @@ async function pollQuotes(){
     // never let an older copy (the lagging fallback) overwrite a newer price
     for(const s in j.q){ const v=j.q[s], old=LIVE.q[s]; if(old&&old.t>=v[1]){ if(old.ws&&j.t>=LIVE.t){ old.lo=v[2]; old.hi=v[3]; } continue; } LIVE.q[s]={p:v[0],t:v[1],lo:v[2],hi:v[3]}; }
     // a newer daily scan was published: load it
-    if(j.scanAsOf&&j.scanAsOf>SCAN.asOf&&Date.now()-lastRescan>5*60000){ lastRescan=Date.now(); try{ const r=await fetch('data/scan.json',{cache:'no-store'}); if(r.ok){ const d=await r.json(); if(d.v===2&&d.asOf>SCAN.asOf){ SCAN=d; header(); render(); } } }catch(e){} }
+    if(j.scanAsOf&&j.scanAsOf>SCAN.asOf&&Date.now()-lastRescan>5*60000){ lastRescan=Date.now(); try{ const r=await fetch('data/scan.json',{cache:'no-store'}); if(r.ok){ const d=await r.json(); if(d.v>=2&&d.asOf>SCAN.asOf){ SCAN=d; header(); render(); } } }catch(e){} }
     refreshLive(null);
   }
   liveStatus(); wsSync();
