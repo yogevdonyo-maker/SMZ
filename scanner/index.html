@@ -278,8 +278,8 @@ function priceHTML(r){ const c=cur(r); return `<b>${c.q?'<i class="lv"></i>':''}
 const posPct=(a,p)=>Math.max(0,Math.min(100,(p-a.lo)/(a.hi-a.lo)*100));
 /* return since the grade began: from the close of the first day of the grade (a.sp) to the live price, or the last close */
 function sinceRet(r,a){ if(a.sp==null||!a.since) return null; const c=cur(r); return {pct:(c.p/a.sp-1)*100,live:!!c.q,from:a.sp}; }
-function sinceHTML(r,a){ const g=a.g; if(!a.since) return ''; if(a.since===SCAN.asOf) return `<small class="since new">מהסגירה האחרונה</small>`; const sr=g==='A'?sinceRet(r,a):null; return `<small class="since">מאז ${heDate(a.since)}${sr?` · <span class="num ${sr.pct>=0?'upc':'dnc'}">${pct(sr.pct,1)}</span>`:''}</small>`; }
-function entryLine(r,a){ const sr=sinceRet(r,a); if(!sr) return ''; const Z=lv(a), T1=a.t1||Z.t1; const toT=(T1/sr.from-1)*100, toS=(a.ss/sr.from-1)*100; return `<span class="num ${sr.pct>=0?'upc':'dnc'}" style="font-weight:600">${pct(sr.pct,2)}</span> <small>ממחיר הכניסה <span class="num">${fmt(sr.from)}</span> בסגירת ${heDate(a.since)}${sr.live?' · מתעדכן בזמן אמת':' · לפי הסגירה האחרונה'} · ליעד 1 <span class="num">${pct(toT,0)}</span> · לסטופ <span class="num">${pct(toS,0)}</span></small>`; }
+function sinceHTML(r,a){ const g=a.g; if(!a.since) return ''; if(a.since===SCAN.asOf) return `<small class="since new">מהסגירה האחרונה</small>`; const sr=sinceRet(r,a); return `<small class="since">מאז ${heDate(a.since)}${sr?` · <span class="num ${sr.pct>=0?'upc':'dnc'}">${pct(sr.pct,1)}</span>`:''}</small>`; }
+function entryLine(r,a){ const sr=sinceRet(r,a); if(!sr) return ''; const Z=lv(a), T1=a.t1||Z.t1; const toT=(T1/sr.from-1)*100, toS=(a.ss/sr.from-1)*100; return `<span class="num ${sr.pct>=0?'upc':'dnc'}" style="font-weight:600">${pct(sr.pct,2)}</span> <small>${a.g==='A'?'ממחיר הכניסה':'מהסגירה שבה המצב התחיל'} <span class="num">${fmt(sr.from)}</span> בסגירת ${heDate(a.since)}${sr.live?' · מתעדכן בזמן אמת':' · לפי הסגירה האחרונה'} · ליעד 1 <span class="num">${pct(toT,0)}</span> · לסטופ <span class="num">${pct(toS,0)}</span></small>`; }
 /* distance from the price now (live, else the last close) to the stops and target 1 */
 function distLine(r,a){ const c=cur(r), Z=lv(a), T1=a.t1||Z.t1; const d=x=>`<span class="num ${x>=0?'upc':'dnc'}">${pct(x,1)}</span>`; return `לסטופ המבני ${d((a.ss/c.p-1)*100)}${a.sl!=null?` · לסטופ הצמוד ${d((a.sl/c.p-1)*100)}`:''} · ליעד 1 ${d((T1/c.p-1)*100)} <small>${c.q?'מהמחיר החי':'מהסגירה האחרונה'} <span class="num">${fmt(c.p)}</span></small>`; }
 function liveLine(r,a){
@@ -381,7 +381,7 @@ function detailHTML(r){
       <dl>
         <dt>מחיר עכשיו</dt><dd class="lvline">${liveLine(r,a)}</dd>
         <dt>מרחק מכאן</dt><dd class="distline">${distLine(r,a)}</dd>
-        ${a.g==='A'&&a.sp!=null?`<dt>מהכניסה</dt><dd class="entryline">${entryLine(r,a)}</dd>`:''}
+        ${a.sp!=null?`<dt>${a.g==='A'?'מהכניסה':'מתחילת המצב'}</dt><dd class="entryline">${entryLine(r,a)}</dd>`:''}
         <dt>מיקום</dt><dd>${ST[a.st]} <small>תיקון של <span class="num">${(a.pos*100).toFixed(0)}%</span> מהשיא</small></dd>
         <dt>טווח</dt><dd><span class="num">${fmt(a.lo)}</span> <small>(${heDate(a.lt)})</small> ← <span class="num">${fmt(a.hi)}</span> <small>(${heDate(a.ht)})</small>${a.fl!=null?` <small>· פתיל עד <span class="num">${fmt(a.fl)}</span></small>`:''}</dd>
         <dt>Smart Money Zone</dt><dd><span class="num">${fmt(Z.smzBot)}–${fmt(Z.smzTop)}</span> <small>אזור הקנייה</small></dd>
