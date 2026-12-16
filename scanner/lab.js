@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SMZ lab: replay the track record under alternative rule settings and compare.
    node scanner/lab.js --name deep-cut --variants '{"base":{},"deep85":{"deepMax":0.85},"rr4":{"minRR":4}}'
-   Every variant is a set of CFG overrides (see CFG in smz-engine.js). The result goes to scanner/data/lab/<name>.json:
+   Every variant is a set of CFG overrides (see CFG in smz-engine.js); nested keys merge: {"d":{"strength":8}} changes only d.strength. The result goes to scanner/data/lab/<name>.json:
    per variant, the summary of all signals and of this year's, for both timeframes, plus the signals' count by status.
    Runs on the core universe (S&P 500 + Nasdaq-100 + watch list), the same set the track record uses. */
 const fs = require('fs'), path = require('path');
@@ -26,7 +26,8 @@ async function main() {
   const CFG0 = JSON.parse(JSON.stringify(SMZ.CFG));
   const out = { name, generated: new Date().toISOString(), year, tickers: Object.keys(bars).length, variants: {} };
   for (const [vn, over] of Object.entries(variants)) {
-    Object.assign(SMZ.CFG, JSON.parse(JSON.stringify(CFG0)), over);
+    Object.assign(SMZ.CFG, JSON.parse(JSON.stringify(CFG0)));
+    for (const [k, v] of Object.entries(over)) { if (v && typeof v === 'object' && SMZ.CFG[k] && typeof SMZ.CFG[k] === 'object') Object.assign(SMZ.CFG[k], v); else SMZ.CFG[k] = v; }  // {"d":{"strength":8}} changes one key of d
     const t0 = Date.now(); const sigs = [];
     for (const s of Object.keys(bars)) { const bt = SMZ.backtestTicker(s, { name: s }, bars[s]); sigs.push(...bt.signals); }
     for (const g of sigs) { if (!spy) break; const a = spyIdx[g.date], z = spyIdx[g.xd]; if (a != null && z != null && z > a) g.spy = +((spy[z].c / spy[a].c - 1) * 100).toFixed(2); }
