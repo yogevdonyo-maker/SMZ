@@ -157,9 +157,9 @@ function render(){
 }
 function tiles(){
   const T=myTrades(), M=marks(), m=me(), eq=E.equity({cash:+m.cash},T,M), s=E.stats(T,M), open=T.filter(t=>t.state==='open');
-  const openPnl=open.reduce((p,t)=>p+E.result(t,M[t.symbol]).pnl,0); const snaps=st.snaps.filter(x=>x.user_id===st.user.id); const cs=E.curveStats(snaps.concat([{day:E.today(),equity:eq}]),+m.start_cash);
+  const S=settings(); const openPnl=open.reduce((p,t)=>p+E.result(t,M[t.symbol],S).pnl,0), openNet=open.reduce((p,t)=>p+E.result(t,M[t.symbol],S).net,0); const snaps=st.snaps.filter(x=>x.user_id===st.user.id); const cs=E.curveStats(snaps.concat([{day:E.today(),equity:eq}]),+m.start_cash);
   const tile=(k,v,s2,cls)=>`<div class="tile"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div>${s2?`<div class="s">${s2}</div>`:''}</div>`;
-  return `<div class="tiles">${tile('שווי התיק',money(eq),`מזומן ${money(+m.cash)}`)}${tile('תשואה',pct((eq/m.start_cash-1)*100,2),`ירידה מקסימלית ${pct(-cs.dd,1)}`,sg(eq-m.start_cash))}${tile('רווח פתוח',money(openPnl),`${open.length} פוזיציות · ${s.openR>=0?'+':''}${s.openR}R`,sg(openPnl))}${tile('עסקאות סגורות',s.n,s.n?`הצלחה ${s.win}% · R ממוצע ${s.avgR}`:'')}${tile('R מצטבר',(s.sumR>=0?'+':'')+s.sumR,s.pf!=null?`מכפיל רווח/הפסד ${s.pf}`:'',sg(s.sumR))}${tile('משמעת',s.discipline,'מתוך 100',s.discipline>=90?'up':s.discipline<70?'dn':'')}</div>`;
+  return `<div class="tiles">${tile('שווי התיק',money(eq),`מזומן ${money(+m.cash)}`)}${tile('תשואה',pct((eq/m.start_cash-1)*100,2),`ירידה מקסימלית ${pct(-cs.dd,1)}`,sg(eq-m.start_cash))}${tile('רווח פתוח (ברוטו)',money(openPnl),`נטו אחרי עמלות ומס <b class="num ${sg(openNet)}">${money(openNet)}</b> · ${open.length} פוזיציות · ${s.openR>=0?'+':''}${s.openR}R`,sg(openPnl))}${tile('עסקאות סגורות',s.n,s.n?`הצלחה ${s.win}% · R ממוצע ${s.avgR}`:'')}${tile('R מצטבר',(s.sumR>=0?'+':'')+s.sumR,s.pf!=null?`מכפיל רווח/הפסד ${s.pf}`:'',sg(s.sumR))}${tile('משמעת',s.discipline,'מתוך 100',s.discipline>=90?'up':s.discipline<70?'dn':'')}</div>`;
 }
 function posTable(T,withUser){
   const M=marks(), S=settings();
