@@ -11,6 +11,8 @@
     plan: [50, 25, 25],                          // % of the original size sold at target 1, 2, 3
     beAfterT1: true,                             // after target 1 the stop moves to the entry; after target 2 to target 1
     maxOpen: 10,                                 // open positions per account
+    fee: 7,                                      // commission per order ($): one on the buy, one on every sale
+    taxPct: 25,                                  // capital-gains tax on the net result; a loss is credited at the same rate (offset against other gains)
     mode: 'book',                                // 'book': buy only grade A from the scanner, stops locked · 'free': deviations allowed and measured
     allowB: false,
   };
@@ -104,13 +106,17 @@
 
   /* ---------- results ---------- */
   // realised legs plus the open remainder at `mark` (live price); R uses the initial risk (entry - initial stop) per share
-  function result(t, mark) {
+  function result(t, mark, settings) {
     const riskPs = t.entry_price - t.stop_init; let pnl = 0, sold = 0;
     for (const l of t.legs) { pnl += (l.price - t.entry_price) * l.qty; sold += l.qty; }
     const open = t.qty - sold; let unreal = 0;
     if (open > 0 && mark != null) unreal = (mark - t.entry_price) * open;
     const total = pnl + unreal; const cost = t.qty * t.entry_price;
-    return { pnl: +total.toFixed(2), realised: +pnl.toFixed(2), unrealised: +unreal.toFixed(2), R: riskPs > 0 ? +(total / (riskPs * t.qty)).toFixed(2) : null, ret: cost ? +(total / cost * 100).toFixed(2) : null, open };
+    // after costs: the buy commission, one per sale so far, one more for the open remainder, then tax on the result (a loss gets the same rate back)
+    const S = Object.assign({}, DEFAULTS, settings || {});
+    const fees = S.fee * (1 + t.legs.length + (open > 0 ? 1 : 0)); const afterFees = total - fees; const tax = afterFees * S.taxPct / 100;
+    return { pnl: +total.toFixed(2), realised: +pnl.toFixed(2), unrealised: +unreal.toFixed(2), R: riskPs > 0 ? +(total / (riskPs * t.qty)).toFixed(2) : null, ret: cost ? +(total / cost * 100).toFixed(2) : null, open,
+      fees: +fees.toFixed(2), tax: +tax.toFixed(2), net: +(afterFees - tax).toFixed(2), netRet: cost ? +((afterFees - tax) / cost * 100).toFixed(2) : null };
   }
   function equity(account, trades, quotes) {
     let v = account.cash;
