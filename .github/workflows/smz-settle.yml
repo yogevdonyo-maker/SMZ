@@ -1,0 +1,27 @@
+name: SMZ trade settlement
+
+# Nightly, after the daily scan: settles open paper trades of the shared platform against the day's bars and writes
+# equity snapshots. Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_KEY; does nothing until they exist.
+on:
+  schedule:
+    - cron: '55 23 * * 1-5'
+    - cron: '40 2 * * 2-6'
+  workflow_dispatch:
+
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: ${{ vars.SMZ_SETTLE != 'off' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Settle
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ]; then echo "Supabase not configured; nothing to settle"; exit 0; fi
+          node scanner/trade/settle.js

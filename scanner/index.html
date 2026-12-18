@@ -166,6 +166,7 @@ details.how li{ margin-bottom:5px; }
 .head .tracklink{ font-size:13px; color:var(--blue); text-decoration:none; border:1px solid var(--line); border-radius:var(--radius); padding:5px 10px; background:var(--bg2); } .head .tracklink:hover{ border-color:var(--blue); } .head .tracklink:first-of-type{ margin-inline-start:auto; }
 .warn{ color:var(--amber); }
 .tag.new{ background:var(--up-bg); color:var(--up); font-weight:600; } .stc{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:2px; } .since{ color:var(--dim); font-size:11px; white-space:nowrap; } .since.new{ color:var(--up); }
+.buylink{ font-weight:600; }
 </style>
 </head>
 <body>
@@ -176,6 +177,7 @@ details.how li{ margin-bottom:5px; }
     <span class="live" id="live" hidden></span>
     <a class="tracklink" href="track/" title="כל האיתותים שהסורק נתן בעבר, משוחזרים ומסולקים לפי כללי השיטה">📈 מעקב ביצועים</a>
     <a class="tracklink" href="insights/" title="סוכן AI שמנתח את התוצאות, עוקב אחרי דיקרלו ב-X ומציע שיפורים">🧠 תובנות AI</a>
+    <a class="tracklink" href="trade/" title="מסחר וירטואלי לפי השיטה, עם ליגות וטבלת דירוג">💼 מסחר</a>
   </header>
 
   <div class="hashbar" id="hashbar" hidden></div>
@@ -400,7 +402,7 @@ function detailHTML(r){
         <div class="sep"></div>
         ${vol}${pb}${oth}${outer}
       </dl>
-      <div class="links"><a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(r.s.replace('.','-'))}" target="_blank" rel="noopener">גרף נרות ב-TradingView</a>${MAIL.on?`<span role="button" tabindex="0" class="mailbtn" data-mail="${r.s}">✉ סקירה מלאה למייל</span><span class="mailmsg" id="mm-${r.s}"></span>`:INLINE?'':`<a class="maillink" href="${ARTIFACT}#${encodeURIComponent(r.s)}" target="_blank" rel="noopener">✉ סקירה מלאה למייל</a>`}</div>
+      <div class="links">${a.g==='A'&&!INLINE?`<a href="trade/#buy=${encodeURIComponent(r.s)}&tf=${st.tf}" class="buylink">💼 קנה לפי השיטה</a>`:''}<a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(r.s.replace('.','-'))}" target="_blank" rel="noopener">גרף נרות ב-TradingView</a>${MAIL.on?`<span role="button" tabindex="0" class="mailbtn" data-mail="${r.s}">✉ סקירה מלאה למייל</span><span class="mailmsg" id="mm-${r.s}"></span>`:INLINE?'':`<a class="maillink" href="${ARTIFACT}#${encodeURIComponent(r.s)}" target="_blank" rel="noopener">✉ סקירה מלאה למייל</a>`}</div>
     </div></div>`;
 }
 

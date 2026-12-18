@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מסחר לפי השיטה · Smart Money Zones</title>
+<meta name="claude:search" content="פלטפורמת מסחר וירטואלי על סורק Smart Money Zones: קנייה מאיתותי הסורק בגודל פוזיציה לפי סיכון, סטופ ויעדים לפי השיטה, פוזיציות חיות, סטטיסטיקה אישית, ליגות עם חברים וטבלת דירוג. Paper trading platform with leagues and leaderboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap">
+<style>
+/* layout: tabs (תיק · היסטוריה · ליגה · הגדרות). the portfolio tab is a stat strip, open positions, then today's signals with buy buttons. same tokens as the scanner. */
+:root{ --bg:#ffffff; --bg2:#f8f9fd; --panel:#f0f3fa; --line:#e0e3eb; --line2:#d1d4dc; --text:#131722; --muted:#6a6d78; --dim:#9598a1;
+  --up:#089981; --down:#f23645; --blue:#2962ff; --amber:#b86e00; --smz:#8e24aa; --up-bg:rgba(8,153,129,.12); --down-bg:rgba(242,54,69,.10); --blue-bg:rgba(41,98,255,.11); --amber-bg:rgba(224,138,0,.14); --radius:6px; --font:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#131722; --bg2:#181c27; --panel:#1e222d; --line:#2a2e39; --line2:#363a45; --text:#d1d4dc; --muted:#8b8f9c; --dim:#5d616e; --up:#26a69a; --down:#ef5350; --blue:#5b8cff; --amber:#ffb74d; --smz:#ce93d8; --up-bg:rgba(38,166,154,.16); --down-bg:rgba(239,83,80,.14); --blue-bg:rgba(91,140,255,.16); --amber-bg:rgba(255,183,77,.14); color-scheme:dark; } }
+:root[data-theme="dark"]{ --bg:#131722; --bg2:#181c27; --panel:#1e222d; --line:#2a2e39; --line2:#363a45; --text:#d1d4dc; --muted:#8b8f9c; --dim:#5d616e; --up:#26a69a; --down:#ef5350; --blue:#5b8cff; --amber:#ffb74d; --smz:#ce93d8; --up-bg:rgba(38,166,154,.16); --down-bg:rgba(239,83,80,.14); --blue-bg:rgba(91,140,255,.16); --amber-bg:rgba(255,183,77,.14); color-scheme:dark; }
+:root{ padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+*,*::before,*::after{ box-sizing:border-box; }
+body{ margin:0; background:var(--bg); color:var(--text); font-family:var(--font); font-size:14px; line-height:1.45; }
+button,input,select,textarea{ font:inherit; color:inherit; } button{ cursor:pointer; }
+.app{ max-width:1180px; margin:0 auto; padding-block:16px 48px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:14px; }
+.num{ direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums; } .up{ color:var(--up); } .dn{ color:var(--down); } .muted{ color:var(--muted); } .small{ font-size:12.5px; }
+h1{ margin:0; font-size:20px; font-weight:700; } h2{ margin:0; font-size:15px; font-weight:700; }
+.head{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; } .head .sub{ color:var(--muted); font-size:13px; } .head nav{ margin-inline-start:auto; display:flex; gap:12px; } .head nav a{ color:var(--blue); font-size:13px; text-decoration:none; }
+.tabs{ display:flex; gap:0; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; background:var(--bg2); width:max-content; max-width:100%; } .tabs button{ border:0; background:transparent; padding:8px 16px; min-height:38px; color:var(--muted); } .tabs button + button{ border-inline-start:1px solid var(--line); } .tabs button[aria-pressed="true"]{ background:var(--panel); color:var(--text); font-weight:600; }
+.tiles{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; } .tile{ border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); padding:8px 11px; min-width:0; } .tile .k{ color:var(--muted); font-size:12px; } .tile .v{ font-size:19px; font-weight:700; direction:ltr; text-align:right; font-variant-numeric:tabular-nums; } .tile .s{ font-size:12px; color:var(--muted); }
+.box{ border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; } .box > h2{ padding:9px 12px; background:var(--bg2); border-bottom:1px solid var(--line); font-size:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .box > h2 .r{ margin-inline-start:auto; font-weight:400; color:var(--muted); font-size:12.5px; } .box .in{ overflow-x:auto; }
+table{ border-collapse:collapse; width:100%; font-size:13px; } th,td{ padding:7px 9px; border-bottom:1px solid var(--line); text-align:start; white-space:nowrap; vertical-align:middle; } th{ color:var(--muted); font-weight:500; font-size:12px; } td.v,th.v{ direction:ltr; text-align:right; font-variant-numeric:tabular-nums; } tr:last-child td{ border-bottom:0; }
+.btn{ border:1px solid var(--line2); background:var(--bg2); border-radius:var(--radius); padding:5px 11px; min-height:32px; font-size:13px; } .btn:hover{ border-color:var(--blue); } .btn.pri{ background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600; } .btn.pri:hover{ filter:brightness(1.08); } .btn.sm{ padding:3px 9px; min-height:28px; font-size:12.5px; } .btn:disabled{ opacity:.5; cursor:not-allowed; }
+.badge{ display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:500; } .badge.A{ background:var(--up-bg); color:var(--up); } .badge.B{ background:var(--blue-bg); color:var(--blue); } .badge.open{ background:var(--blue-bg); color:var(--blue); } .badge.t{ background:var(--up-bg); color:var(--up); } .badge.stop{ background:var(--down-bg); color:var(--down); } .badge.manual,.badge.bos{ background:var(--panel); color:var(--muted); } .badge.dev{ background:var(--amber-bg); color:var(--amber); }
+.bar{ display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; } .bar input[type=search],.bar input[type=text],.bar input[type=email],.bar select{ height:34px; background:var(--bg2); border:1px solid var(--line); border-radius:var(--radius); padding:0 10px; } .seg{ display:inline-flex; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; background:var(--bg2); } .seg button{ border:0; background:transparent; padding:6px 12px; min-height:32px; color:var(--muted); font-size:13px; } .seg button + button{ border-inline-start:1px solid var(--line); } .seg button[aria-pressed="true"]{ background:var(--panel); color:var(--text); font-weight:600; }
+.empty{ color:var(--muted); padding:16px 12px; }
+.modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px; z-index:20; } .modal .card{ background:var(--bg); border:1px solid var(--line2); border-radius:8px; width:min(520px,100%); max-height:92vh; overflow:auto; padding:16px 18px; display:flex; flex-direction:column; gap:12px; }
+.card dl{ margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:13.5px; } .card dt{ color:var(--muted); } .card dd{ margin:0; }
+.field{ display:flex; flex-direction:column; gap:4px; } .field label{ font-size:12.5px; color:var(--muted); } .field input,.field select,.field textarea{ height:36px; background:var(--bg2); border:1px solid var(--line); border-radius:var(--radius); padding:0 10px; width:100%; } .field textarea{ height:auto; padding:8px 10px; }
+.err{ color:var(--down); font-size:13px; } .ok{ color:var(--up); font-size:13px; }
+.note{ background:var(--panel); border-radius:var(--radius); padding:9px 12px; font-size:13px; max-width:80ch; }
+.feed li{ padding:6px 0; border-bottom:1px solid var(--line); } .feed{ list-style:none; margin:0; padding:0 12px; } .feed .m{ color:var(--muted); font-size:12px; }
+.gate{ max-width:420px; margin:40px auto; display:flex; flex-direction:column; gap:12px; border:1px solid var(--line); border-radius:8px; padding:20px; background:var(--bg2); }
+.live{ font-size:12.5px; color:var(--muted); } .live.on{ color:var(--up); }
+.chart{ direction:ltr; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); padding:6px; } .chart svg{ display:block; width:100%; height:160px; }
+@media (max-width:640px){ .tabs button{ padding:8px 10px; } th,td{ padding:6px 6px; } }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="head"><h1>מסחר לפי השיטה</h1><span class="sub" id="sub">טוען…</span><span class="live" id="live"></span><nav><a href="../insights/">תובנות AI</a><a href="../track/">מעקב ביצועים</a><a href="../">← לסורק</a></nav></header>
+  <div id="gate" hidden></div>
+  <div id="main" hidden>
+    <div class="bar" style="margin-bottom:12px"><div class="tabs" id="tabs"><button type="button" data-tab="home">תיק</button><button type="button" data-tab="history">היסטוריה</button><button type="button" data-tab="league">ליגה</button><button type="button" data-tab="settings">הגדרות</button></div><select id="leaguesel" aria-label="ליגה"></select><span class="muted small" id="me"></span></div>
+    <div id="view"></div>
+  </div>
+  <div id="modal"></div>
+</div>
+<script src="config.js"></script>
+<script src="trade-engine.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s); const E=SMZTrade; const CFG=window.SMZ_TRADE||{};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>{ if(n==null||!isFinite(n)) return '–'; const a=Math.abs(n); const dp=a>=1000?0:a>=5?2:a>=1?3:4; return n.toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp}); };
+const money=n=>n==null?'–':(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:0});
+const pct=(n,dp)=>n==null||!isFinite(n)?'–':(n>=0?'+':'−')+Math.abs(n).toFixed(dp==null?1:dp)+'%';
+const sg=n=>n==null?'':n>0?'up':n<0?'dn':'';
+const heDate=d=>{ if(!d) return ''; const [y,m,dd]=String(d).slice(0,10).split('-'); return `${+dd}.${+m}.${y.slice(2)}`; };
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+const REPO=(()=>{ const m=location.hostname.match(/^([^.]+)\.github\.io$/), seg=location.pathname.split('/').filter(Boolean)[0]; return m&&seg?m[1]+'/'+seg:'yogevdonyo-maker/SMZ'; })();
+const TF={d:'יומי',w:'שבועי'}; const REASON={t1:'יעד 1',t2:'יעד 2',t3:'יעד 3',stop:'סטופ',manual:'ידני',bos:'שבר מבנה'}; const DEV={'early-exit':'יציאה מוקדמת','entry-B':'כניסה ב-B','too-deep':'עמוק מדי',chase:'מרדף','under-low':'מתחת לשפל','entry-C':'כניסה ב-C','entry-D':'כניסה ב-D','entry-E':'כניסה ב-E','entry--':'מחוץ לאזור'};
+
+/* ---------- storage: local (this browser) or Supabase (shared) ---------- */
+const local={
+  mode:'local', uid:'me',
+  _g(){ return LS.get('smztrade.db',{leagues:[],members:[],trades:[],snaps:[],feed:[],profile:{name:'אני'}}); }, _s(db){ LS.set('smztrade.db',db); },
+  async init(){ const db=this._g(); if(!db.leagues.length){ const id='local-1'; db.leagues.push({id,name:'התיק שלי',owner:'me',invite_code:'',settings:Object.assign({},E.DEFAULTS)}); db.members.push({league_id:id,user_id:'me',cash:E.DEFAULTS.capital,start_cash:E.DEFAULTS.capital}); this._s(db); } return {user:{id:'me',name:db.profile.name}}; },
+  async user(){ const db=this._g(); return {id:'me',name:db.profile.name}; },
+  async setName(n){ const db=this._g(); db.profile.name=n; this._s(db); },
+  async leagues(){ return this._g().leagues; },
+  async createLeague(name,settings){ const db=this._g(); const id='local-'+Date.now(); db.leagues.push({id,name,owner:'me',invite_code:'',settings}); db.members.push({league_id:id,user_id:'me',cash:settings.capital,start_cash:settings.capital}); this._s(db); return id; },
+  async joinLeague(){ throw new Error('הצטרפות לליגה של חברים דורשת את הגרסה המשותפת (Supabase)'); },
+  async members(l){ const db=this._g(); return db.members.filter(m=>m.league_id===l).map(m=>Object.assign({name:db.profile.name},m)); },
+  async trades(l){ return this._g().trades.filter(t=>t.league_id===l); },
+  async insertTrade(l,t){ const db=this._g(); const row={id:'t'+Date.now()+Math.random().toString(36).slice(2,6),league_id:l,user_id:'me',symbol:t.symbol,state:t.state,data:t}; db.trades.push(row); this._s(db); return row; },
+  async updateTrade(id,t){ const db=this._g(); const r=db.trades.find(x=>x.id===id); if(r){ r.data=t; r.state=t.state; } this._s(db); },
+  async setCash(l,cash){ const db=this._g(); const m=db.members.find(m=>m.league_id===l&&m.user_id==='me'); if(m) m.cash=cash; this._s(db); },
+  async snapshots(l){ return this._g().snaps.filter(s=>s.league_id===l); },
+  async snapshot(l,day,equity){ const db=this._g(); const s=db.snaps.find(x=>x.league_id===l&&x.user_id==='me'&&x.day===day); if(s) s.equity=equity; else db.snaps.push({league_id:l,user_id:'me',day,equity}); this._s(db); },
+  async feed(l){ return this._g().feed.filter(f=>f.league_id===l).slice(-60).reverse(); },
+  async addFeed(l,kind,text){ const db=this._g(); db.feed.push({league_id:l,user_id:'me',kind,text,created_at:new Date().toISOString()}); this._s(db); },
+  async signOut(){},
+};
+const remote={
+  mode:'supabase', sb:null, uid:null, names:{},
+  async init(){ this.sb=window.supabase.createClient(CFG.supabaseUrl,CFG.anonKey); const {data}=await this.sb.auth.getSession(); if(!data.session) return {user:null}; this.uid=data.session.user.id; return {user:await this.user()}; },
+  async sendCode(email){ const {error}=await this.sb.auth.signInWithOtp({email,options:{shouldCreateUser:true}}); if(error) throw error; },
+  async verify(email,token){ const {data,error}=await this.sb.auth.verifyOtp({email,token,type:'email'}); if(error) throw error; this.uid=data.user.id; return await this.user(); },
+  async user(){ const {data}=await this.sb.from('profiles').select('id,name').eq('id',this.uid).maybeSingle(); return {id:this.uid,name:(data&&data.name)||''}; },
+  async setName(n){ const {error}=await this.sb.from('profiles').update({name:n}).eq('id',this.uid); if(error) throw error; },
+  async leagues(){ const {data,error}=await this.sb.from('leagues').select('*').order('created_at'); if(error) throw error; return data; },
+  async createLeague(name,settings){ const {data,error}=await this.sb.from('leagues').insert({name,owner:this.uid,settings}).select().single(); if(error) throw error; await this.sb.rpc('join_league',{code:data.invite_code}); return data.id; },
+  async joinLeague(code){ const {data,error}=await this.sb.rpc('join_league',{code}); if(error) throw error; return data; },
+  async members(l){ const {data,error}=await this.sb.from('memberships').select('league_id,user_id,cash,start_cash,joined_at').eq('league_id',l); if(error) throw error; const ids=data.map(m=>m.user_id); const {data:ps}=await this.sb.from('profiles').select('id,name').in('id',ids); for(const p of ps||[]) this.names[p.id]=p.name; return data.map(m=>Object.assign({name:this.names[m.user_id]||'?'},m)); },
+  async trades(l){ const {data,error}=await this.sb.from('trades').select('id,league_id,user_id,symbol,state,data').eq('league_id',l); if(error) throw error; return data; },
+  async insertTrade(l,t){ const {data,error}=await this.sb.from('trades').insert({league_id:l,user_id:this.uid,symbol:t.symbol,state:t.state,data:t}).select().single(); if(error) throw error; return data; },
+  async updateTrade(id,t){ const {error}=await this.sb.from('trades').update({data:t,state:t.state,updated_at:new Date().toISOString()}).eq('id',id); if(error) throw error; },
+  async setCash(l,cash){ const {error}=await this.sb.from('memberships').update({cash}).eq('league_id',l).eq('user_id',this.uid); if(error) throw error; },
+  async snapshots(l){ const {data,error}=await this.sb.from('snapshots').select('user_id,day,equity').eq('league_id',l).order('day'); if(error) throw error; return data; },
+  async snapshot(l,day,equity){ await this.sb.from('snapshots').upsert({league_id:l,user_id:this.uid,day,equity}); },
+  async feed(l){ const {data}=await this.sb.from('feed').select('user_id,kind,text,created_at').eq('league_id',l).order('created_at',{ascending:false}).limit(60); return data||[]; },
+  async addFeed(l,kind,text){ await this.sb.from('feed').insert({league_id:l,user_id:this.uid,kind,text}); },
+  async signOut(){ await this.sb.auth.signOut(); },
+};
+const DB=CFG.supabaseUrl&&CFG.anonKey?remote:local;
+
+/* ---------- state ---------- */
+const st={tab:LS.get('smztrade.tab','home'),league:LS.get('smztrade.league',null),user:null,leagues:[],members:[],trades:[],snaps:[],feed:[],q:'',per:LS.get('smztrade.per','mtd'),tfFilter:'all'};
+let SCAN=null, SERIES={}, CAL=null; const LIVE={q:{},t:0,open:false,ok:false};
+const nyDay=t=>new Date(t*1000).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+const liveP=s=>{ const q=LIVE.q[s]; return q&&q.p!=null&&SCAN&&nyDay(q.t)>SCAN.asOf?q.p:null; };
+const markOf=s=>{ const p=liveP(s); if(p!=null) return p; const r=SCAN&&SCAN.rows.find(x=>x.s===s); return r?r.p:null; };
+const marks=()=>{ const m={}; for(const t of st.trades) m[t.symbol]=markOf(t.symbol); return m; };
+const league=()=>st.leagues.find(l=>l.id===st.league);
+const settings=()=>Object.assign({},E.DEFAULTS,(league()||{}).settings||{});
+const me=()=>st.members.find(m=>m.user_id===st.user.id);
+const myTrades=()=>st.trades.filter(t=>t.user_id===st.user.id).map(t=>t.data);
+const equityOf=(uid)=>{ const m=st.members.find(x=>x.user_id===uid); if(!m) return 0; return E.equity({cash:+m.cash},st.trades.filter(t=>t.user_id===uid).map(t=>t.data),marks()); };
+
+/* ---------- data loading ---------- */
+async function loadScan(){ const r=await fetch('../data/scan.json',{cache:'no-store'}); if(!r.ok) throw new Error('scan'); SCAN=await r.json(); CAL=SCAN.cal||{}; }
+async function seriesOf(sym){ const k=/^[A-Z]/.test(sym)?sym[0]:'_'; if(!SERIES[k]){ try{ const r=await fetch('../data/'+(SCAN.series||'series/')+k+'.json',{cache:'no-store'}); SERIES[k]=r.ok?await r.json():{}; }catch(e){ SERIES[k]={}; } } return SERIES[k][sym]||null; }
+async function pollQuotes(){
+  let j=null; try{ const r=await fetch(`https://api.github.com/repos/${REPO}/contents/quotes.json?ref=live`,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){}
+  if(!j){ try{ const r=await fetch(`https://raw.githubusercontent.com/${REPO}/live/quotes.json`,{cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){} }
+  setTimeout(()=>{ if(!document.hidden) pollQuotes(); else setTimeout(pollQuotes,65000); },65000);
+  if(j&&j.q){ LIVE.ok=true; if(j.t>=LIVE.t){ LIVE.t=j.t; LIVE.open=!!j.open; } for(const s in j.q){ const v=j.q[s], old=LIVE.q[s]; if(old&&old.t>=v[1]) continue; LIVE.q[s]={p:v[0],t:v[1],lo:v[2],hi:v[3]}; } liveStatus(); if(st.tab==='home'||st.tab==='league') render(); }
+}
+function liveStatus(){ const el=$('#live'); const n=Object.keys(LIVE.q).filter(liveP).length; if(!LIVE.ok||!n){ el.className='live'; el.textContent=SCAN?'מחירי סגירה · '+heDate(SCAN.asOf):''; return; } el.className='live'+(LIVE.open?' on':''); el.textContent=(LIVE.open?'● מחירים חיים':'● מחירי היום')+' · '+new Date(LIVE.t*1000).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}); }
+
+/* ---------- settlement in the browser: own open trades against the daily closes (conservative: targets by close) ---------- */
+async function settleMine(){
+  if(CFG.serverSettle||!SCAN||!CAL.d) return; let changed=false;
+  for(const row of st.trades.filter(t=>t.user_id===st.user.id&&t.state==='open')){
+    const ser=await seriesOf(row.symbol); if(!ser||!ser.cd) continue;
+    const dates=CAL.d.slice(-ser.cd.length); const bars=ser.cd.map((c,i)=>({t:dates[i],o:c,h:c,l:c,c})).filter(b=>b.t&&b.t<=SCAN.asOf);
+    const t=E.settle(row.data,bars); if(JSON.stringify(t)!==JSON.stringify(row.data)){
+      const sold=t.legs.slice(row.data.legs.length); let cash=+me().cash; for(const l of sold){ cash+=l.qty*l.price; await DB.addFeed(st.league,l.reason==='stop'?'stop':'target',`${REASON[l.reason]||l.reason}: ${t.symbol} · ${l.qty} ב-${fmt(l.price)} (${heDate(l.date)})`); }
+      await DB.setCash(st.league,cash); me().cash=cash; await DB.updateTrade(row.id,t); row.data=t; row.state=t.state; changed=true; }
+  }
+  return changed;
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  for(const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed',String(b.dataset.tab===st.tab));
+  const v=$('#view'); if(!league()){ v.innerHTML='<div class="note">אין ליגה. צור אחת בהגדרות או הצטרף עם קוד הזמנה.</div>'; return; }
+  v.innerHTML={home,history,leagueView,settingsView}[st.tab==='league'?'leagueView':st.tab==='settings'?'settingsView':st.tab]();
+}
+function tiles(){
+  const T=myTrades(), M=marks(), m=me(), eq=E.equity({cash:+m.cash},T,M), s=E.stats(T,M), open=T.filter(t=>t.state==='open');
+  const openPnl=open.reduce((p,t)=>p+E.result(t,M[t.symbol]).pnl,0); const snaps=st.snaps.filter(x=>x.user_id===st.user.id); const cs=E.curveStats(snaps.concat([{day:E.today(),equity:eq}]),+m.start_cash);
+  const tile=(k,v,s2,cls)=>`<div class="tile"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div>${s2?`<div class="s">${s2}</div>`:''}</div>`;
+  return `<div class="tiles">${tile('שווי התיק',money(eq),`מזומן ${money(+m.cash)}`)}${tile('תשואה',pct((eq/m.start_cash-1)*100,2),`ירידה מקסימלית ${pct(-cs.dd,1)}`,sg(eq-m.start_cash))}${tile('רווח פתוח',money(openPnl),`${open.length} פוזיציות · ${s.openR>=0?'+':''}${s.openR}R`,sg(openPnl))}${tile('עסקאות סגורות',s.n,s.n?`הצלחה ${s.win}% · R ממוצע ${s.avgR}`:'')}${tile('R מצטבר',(s.sumR>=0?'+':'')+s.sumR,s.pf!=null?`מכפיל רווח/הפסד ${s.pf}`:'',sg(s.sumR))}${tile('משמעת',s.discipline,'מתוך 100',s.discipline>=90?'up':s.discipline<70?'dn':'')}</div>`;
+}
+function posTable(T,withUser){
+  const M=marks(), S=settings();
+  if(!T.length) return '<div class="empty">אין פוזיציות פתוחות.</div>';
+  return `<table><tr>${withUser?'<th>סוחר</th>':''}<th>מניה</th><th>כניסה</th><th class="v">מחיר כניסה</th><th class="v">כמות</th><th class="v">מחיר</th><th class="v">רווח</th><th class="v">R</th><th class="v">סטופ</th><th class="v">יעד הבא</th><th>שלב</th>${withUser?'':'<th></th>'}</tr>`+
+    T.map(row=>{ const t=row.data||row, p=M[t.symbol], r=E.result(t,p); const nextT=t.targets[t.stage]; const live=liveP(t.symbol)!=null;
+      return `<tr><td>${withUser?esc(row.name):''}</td>`.replace(withUser?'':'<td></td>','')+`<td><b class="num">${esc(t.symbol)}</b> <span class="muted small">${TF[t.tf]} · ${t.grade}${(t.deviations||[]).length?' <span class="badge dev">'+t.deviations.map(d=>DEV[d]||d).join(', ')+'</span>':''}</span></td><td class="num">${heDate(t.entry_date)}</td><td class="v">${fmt(t.entry_price)}</td><td class="v">${t.qty_open}${t.qty_open!==t.qty?`<span class="muted">/${t.qty}</span>`:''}</td><td class="v">${live?'<span class="up">●</span> ':''}${fmt(p)}</td><td class="v ${sg(r.pnl)}">${money(r.pnl)}<br><span class="small">${pct(p!=null?(p/t.entry_price-1)*100:null,1)}</span></td><td class="v ${sg(r.R)}">${r.R==null?'–':(r.R>=0?'+':'')+r.R.toFixed(2)}</td><td class="v">${fmt(t.stop)}<br><span class="small ${sg(t.stop-p)}">${pct(p?(t.stop/p-1)*100:null,1)}</span></td><td class="v">${nextT?fmt(nextT):'–'}<br><span class="small">${nextT&&p?pct((nextT/p-1)*100,1):''}</span></td><td>${t.stage?`אחרי יעד ${t.stage}`:'לפני יעד 1'}</td>${withUser?'':`<td><button type="button" class="btn sm" data-sell="${row.id}">מכור</button> <button type="button" class="btn sm" data-stop="${row.id}">העלה סטופ</button></td>`}</tr>`; }).join('')+'</table>';
+}
+function signalsTable(){
+  const S=settings(); const q=st.q.trim().toUpperCase();
+  let rows=SCAN.rows.filter(r=>r.d||r.w); if(q) rows=rows.filter(r=>r.s.startsWith(q)); else rows=rows.filter(r=>(r.d&&r.d.g==='A')||(r.w&&r.w.g==='A')||(S.allowB&&((r.d&&r.d.g==='B')||(r.w&&r.w.g==='B'))));
+  rows.sort((a,b)=>Math.max(b.d?b.d.sc:0,b.w?b.w.sc:0)-Math.max(a.d?a.d.sc:0,a.w?a.w.sc:0)); rows=rows.slice(0,q?20:60);
+  const held=new Set(myTrades().filter(t=>t.state==='open').map(t=>t.symbol));
+  const cell=(r,tf)=>{ const a=r[tf]; if(!a) return '<td colspan="3" class="muted">–</td>'; const p=markOf(r.s); const can=(a.g==='A'||(S.mode==='free')||(S.allowB&&a.g==='B')); return `<td><span class="badge ${a.g==='A'?'A':a.g==='B'?'B':'manual'}">${a.g==='A'?'כניסה מאושרת':a.g==='B'?'חסר תנאי':a.g}</span> <span class="muted small">${a.sc}</span></td><td class="v">${fmt(a.ss)}</td><td>${can&&!held.has(r.s)?`<button type="button" class="btn sm pri" data-buy="${r.s}" data-tf="${tf}">קנה</button>`:held.has(r.s)?'<span class="muted small">בתיק</span>':''}</td>`; };
+  if(!rows.length) return '<div class="empty">אין איתותים מתאימים כרגע.</div>';
+  return `<table><tr><th>מניה</th><th class="v">מחיר</th><th>יומי</th><th class="v">סטופ</th><th></th><th>שבועי</th><th class="v">סטופ</th><th></th></tr>`+rows.map(r=>`<tr><td><b class="num">${esc(r.s)}</b> <span class="muted small">${esc(r.n)}</span></td><td class="v">${liveP(r.s)!=null?'<span class="up">●</span> ':''}${fmt(markOf(r.s))}</td>${cell(r,'d')}${cell(r,'w')}</tr>`).join('')+'</table>';
+}
+function home(){
+  const open=st.trades.filter(t=>t.user_id===st.user.id&&t.state==='open');
+  return tiles()+`<div class="box" style="margin-top:12px"><h2>פוזיציות פתוחות <span class="r">${open.length} מתוך ${settings().maxOpen}</span></h2><div class="in">${posTable(open,false)}</div></div>
+  <div class="box" style="margin-top:12px"><h2>איתותים לקנייה <span class="r">נכון לסגירת ${heDate(SCAN.asOf)} · ${settings().mode==='book'?'לפי הספר: רק כניסה מאושרת':'מצב חופשי'}</span><input type="search" id="q" placeholder="כל סימול" value="${esc(st.q)}" style="height:30px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);width:130px"></h2><div class="in">${signalsTable()}</div></div>`;
+}
+function history(){
+  const T=st.trades.filter(t=>t.user_id===st.user.id&&t.state==='closed').sort((a,b)=>a.data.exit_date<b.data.exit_date?1:-1);
+  if(!T.length) return '<div class="empty">עדיין אין עסקאות סגורות.</div>';
+  return `<div class="box"><h2>עסקאות סגורות <span class="r">${T.length}</span></h2><div class="in"><table><tr><th>מניה</th><th>כניסה</th><th class="v">מחיר</th><th>יציאה</th><th>רגליים</th><th class="v">רווח</th><th class="v">תשואה</th><th class="v">R</th><th>סטיות</th></tr>${T.map(row=>{ const t=row.data, r=E.result(t); return `<tr><td><b class="num">${esc(t.symbol)}</b> <span class="muted small">${TF[t.tf]} · ${t.grade} · ${t.score}</span></td><td class="num">${heDate(t.entry_date)}</td><td class="v">${fmt(t.entry_price)}</td><td class="num">${heDate(t.exit_date)}</td><td>${t.legs.map(l=>`<span class="badge ${l.reason.startsWith('t')?'t':l.reason}">${REASON[l.reason]||l.reason} ${l.qty}@${fmt(l.price)}</span>`).join(' ')}</td><td class="v ${sg(r.pnl)}">${money(r.pnl)}</td><td class="v ${sg(r.ret)}">${pct(r.ret,1)}</td><td class="v ${sg(r.R)}">${r.R==null?'–':(r.R>=0?'+':'')+r.R.toFixed(2)}</td><td>${(t.deviations||[]).map(d=>`<span class="badge dev">${DEV[d]||d}</span>`).join(' ')}</td></tr>`; }).join('')}</table></div></div>`;
+}
+const PER={d:'היום',w:'שבוע',mtd:'חודש',qtd:'רבעון',ytd:'YTD',y:'שנה',all:'הכול'};
+function periodStart(){ const now=new Date(), y=now.getFullYear(), m=now.getMonth(); const iso=d=>d.toISOString().slice(0,10); switch(st.per){ case 'd': return iso(now); case 'w': return iso(new Date(now-6*864e5)); case 'mtd': return `${y}-${String(m+1).padStart(2,'0')}-01`; case 'qtd': return `${y}-${String(Math.floor(m/3)*3+1).padStart(2,'0')}-01`; case 'ytd': return `${y}-01-01`; case 'y': return iso(new Date(now-365*864e5)); default: return '0000'; } }
+function leagueView(){
+  const from=periodStart(), M=marks();
+  const rows=st.members.map(m=>{ const T=st.trades.filter(t=>t.user_id===m.user_id).map(t=>t.data); const eq=E.equity({cash:+m.cash},T,M); const snaps=st.snaps.filter(s=>s.user_id===m.user_id).sort((a,b)=>a.day<b.day?-1:1); const before=snaps.filter(s=>s.day<from); const base=st.per==='all'||!before.length?+m.start_cash:+before[before.length-1].equity; const inP=T.filter(t=>t.entry_date>=from); const closedP=T.filter(t=>t.state==='closed'&&t.exit_date>=from); const s=E.stats(closedP.concat(T.filter(t=>t.state==='open'&&t.entry_date>=from)),M); return {name:m.name,uid:m.user_id,eq,ret:(eq/base-1)*100,sumR:s.sumR+s.openR,n:closedP.length,win:s.win,disc:E.discipline(inP.length?inP:T),open:T.filter(t=>t.state==='open').length}; }).sort((a,b)=>b.ret-a.ret);
+  const openAll=st.trades.filter(t=>t.state==='open').map(t=>Object.assign({name:(st.members.find(m=>m.user_id===t.user_id)||{}).name},t));
+  const feed=st.feed.map(f=>`<li><span class="m num">${heDate(f.created_at)} ${new Date(f.created_at).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}</span> · <b>${esc((st.members.find(m=>m.user_id===f.user_id)||{}).name||'')}</b> · ${esc(f.text)}</li>`).join('');
+  const L=league();
+  return `<div class="bar" style="margin-bottom:10px"><div class="seg">${Object.keys(PER).map(k=>`<button type="button" data-per="${k}" aria-pressed="${st.per===k}">${PER[k]}</button>`).join('')}</div>${L.invite_code?`<span class="muted small">קוד הזמנה: <b class="num">${esc(L.invite_code)}</b> <button type="button" class="btn sm" id="copyinv">העתק קישור</button></span>`:''}</div>
+  <div class="box"><h2>טבלת הליגה · ${esc(L.name)} <span class="r">${PER[st.per]} · ${st.members.length} סוחרים</span></h2><div class="in"><table><tr><th>#</th><th>סוחר</th><th class="v">תשואה</th><th class="v">שווי</th><th class="v">R</th><th class="v">עסקאות</th><th class="v">הצלחה</th><th class="v">משמעת</th><th class="v">פתוחות</th></tr>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b>${r.uid===st.user.id?' <span class="muted small">(אני)</span>':''}</td><td class="v ${sg(r.ret)}"><b>${pct(r.ret,2)}</b></td><td class="v">${money(r.eq)}</td><td class="v ${sg(r.sumR)}">${(r.sumR>=0?'+':'')+r.sumR.toFixed(1)}</td><td class="v">${r.n}</td><td class="v">${r.win==null?'–':r.win+'%'}</td><td class="v ${r.disc>=90?'up':r.disc<70?'dn':''}">${r.disc}</td><td class="v">${r.open}</td></tr>`).join('')}</table></div></div>
+  <div class="box" style="margin-top:12px"><h2>פוזיציות פתוחות בליגה</h2><div class="in">${posTable(openAll,true)}</div></div>
+  <div class="box" style="margin-top:12px"><h2>פעילות</h2>${feed?`<ul class="feed">${feed}</ul>`:'<div class="empty">אין פעילות עדיין.</div>'}</div>`;
+}
+function settingsView(){
+  const L=league(), S=settings(); const mine=L.owner===st.user.id;
+  return `<div class="box"><h2>אני</h2><div style="padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="field" style="min-width:200px"><label>שם תצוגה</label><input type="text" id="myname" value="${esc(st.user.name)}"></div><button type="button" class="btn" id="savename">שמור</button>${DB.mode==='supabase'?'<button type="button" class="btn" id="signout">התנתק</button>':''}</div></div>
+  <div class="box" style="margin-top:12px"><h2>הליגה הנוכחית · ${esc(L.name)}</h2><div style="padding:12px"><dl><dt>הון התחלתי</dt><dd class="num">${money(S.capital)}</dd><dt>סיכון לעסקה</dt><dd class="num">${S.riskPct}%</dd><dt>מצב</dt><dd>${S.mode==='book'?'לפי הספר (רק כניסה מאושרת, סטופ ויעדים נעולים)':'חופשי (סטיות מותרות ונמדדות)'}</dd><dt>תוכנית יציאה</dt><dd class="num">${S.plan.join('/')}% ביעדים 1/2/3${S.beAfterT1?' · סטופ לכניסה אחרי יעד 1':''}</dd><dt>מקסימום פוזיציות</dt><dd class="num">${S.maxOpen}</dd>${L.invite_code?`<dt>קוד הזמנה</dt><dd class="num">${esc(L.invite_code)}</dd>`:''}</dl>${mine?'<p class="muted small">הגדרות הליגה נקבעות ביצירתה ומשותפות לכל החברים.</p>':''}</div></div>
+  <div class="box" style="margin-top:12px"><h2>ליגה חדשה</h2><div style="padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end"><div class="field"><label>שם</label><input type="text" id="ln" placeholder="ליגת החברים"></div><div class="field"><label>הון התחלתי</label><input type="number" id="lc" value="100000"></div><div class="field"><label>סיכון לעסקה %</label><input type="number" id="lr" value="1" step="0.5"></div><div class="field"><label>מצב</label><select id="lm"><option value="book">לפי הספר</option><option value="free">חופשי</option></select></div><div class="field"><label>תוכנית יציאה (% ביעד 1/2/3)</label><input type="text" id="lp" value="50/25/25"></div><button type="button" class="btn pri" id="mkleague">צור ליגה</button></div></div>
+  ${DB.mode==='supabase'?`<div class="box" style="margin-top:12px"><h2>הצטרפות לליגה</h2><div style="padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="field" style="min-width:200px"><label>קוד הזמנה</label><input type="text" id="jc"></div><button type="button" class="btn" id="join">הצטרף</button></div></div>`:`<div class="note" style="margin-top:12px">הגרסה הזו שומרת את הנתונים בדפדפן הזה בלבד. ליגות עם חברים נפתחות כשמחברים את Supabase ב-<code>config.js</code>.</div>`}`;
+}
+
+/* ---------- actions ---------- */
+function modal(html){ $('#modal').innerHTML=html?`<div class="modal" id="mbg"><div class="card">${html}</div></div>`:''; }
+function buyModal(sym,tf){
+  const row=SCAN.rows.find(r=>r.s===sym); if(!row||!row[tf]) return;
+  const S=settings(), m=me(), T=myTrades(), eq=E.equity({cash:+m.cash},T,marks()); const price=markOf(sym); const open=T.filter(t=>t.state==='open').length;
+  const draw=(stopKind)=>{ const r=E.fromSignal(row,tf,price,stopKind,{equity:eq,settings:S}); const a=row[tf];
+    if(open>=S.maxOpen) r.error='הגעת למקסימום הפוזיציות הפתוחות ('+S.maxOpen+')';
+    if(r.trade&&r.trade.qty*price>+m.cash) r.error='אין מספיק מזומן ('+money(+m.cash)+')';
+    modal(`<h2>קנייה לפי השיטה · <span class="num">${esc(sym)}</span> <span class="muted">${esc(row.n)} · ${TF[tf]}</span></h2>
+      <dl><dt>דירוג</dt><dd><span class="badge ${a.g==='A'?'A':'B'}">${a.g==='A'?'כניסה מאושרת':a.g}</span> ציון ${a.sc} · ${(a.cf||[]).map(c=>c==='bx'?'BX':'Stoch').join('+')||'ללא אישור'}</dd><dt>מחיר</dt><dd class="num">${fmt(price)} ${liveP(sym)!=null?'<span class="up small">● חי</span>':'<span class="muted small">סגירה אחרונה</span>'}</dd><dt>SMZ</dt><dd class="num">${fmt(a.hi-(a.hi-a.lo)*0.826)}–${fmt(a.hi-(a.hi-a.lo)*0.786)}</dd>
+      <dt>סטופ</dt><dd><div class="seg"><button type="button" data-sk="struct" aria-pressed="${stopKind==='struct'}">מבני ${fmt(a.ss)}</button>${a.sl!=null&&price>a.sl?`<button type="button" data-sk="tight" aria-pressed="${stopKind==='tight'}">צמוד ${fmt(a.sl)}</button>`:''}</div></dd>
+      ${r.trade?`<dt>כמות</dt><dd class="num">${r.trade.qty} מניות · ${money(r.trade.qty*price)}</dd><dt>סיכון</dt><dd class="num">${money(r.trade.risk)} (${S.riskPct}% מהתיק ${money(eq)}) = 1R</dd><dt>יעדים</dt><dd class="num">${r.trade.targets.map(fmt).join(' · ')} <span class="muted">מכירה ${S.plan.join('/')}%</span></dd><dt>יחס</dt><dd class="num">${((r.trade.targets[0]-price)/(price-r.trade.stop)).toFixed(1)} ליעד 1</dd>${r.trade.deviations.length?`<dt>סטיות</dt><dd>${r.trade.deviations.map(d=>`<span class="badge dev">${DEV[d]||d}</span>`).join(' ')}</dd>`:''}`:''}</dl>
+      ${r.error?`<div class="err">${esc(r.error)}</div>`:''}
+      <div class="bar" style="justify-content:flex-end"><button type="button" class="btn" id="mclose">ביטול</button><button type="button" class="btn pri" id="mbuy" ${r.error?'disabled':''}>קנה ${r.trade?r.trade.qty+' מניות':''}</button></div>`);
+    for(const b of document.querySelectorAll('[data-sk]')) b.onclick=()=>draw(b.dataset.sk);
+    $('#mclose').onclick=()=>modal(''); if(r.trade) $('#mbuy').onclick=async()=>{ $('#mbuy').disabled=true; const t=r.trade; const rowdb=await DB.insertTrade(st.league,t); const cash=+m.cash-t.qty*t.entry_price; await DB.setCash(st.league,cash); m.cash=cash; st.trades.push(rowdb); await DB.addFeed(st.league,'buy',`קנה ${t.symbol} (${TF[tf]}, ${t.grade}) · ${t.qty} ב-${fmt(t.entry_price)} · סטופ ${fmt(t.stop)} · יעד ${fmt(t.targets[0])}`); modal(''); await refresh(false); }; };
+  draw('struct');
+}
+function sellModal(id){
+  const row=st.trades.find(t=>t.id===id); if(!row) return; const t=row.data, p=markOf(t.symbol);
+  modal(`<h2>מכירה · <span class="num">${esc(t.symbol)}</span></h2><dl><dt>בתיק</dt><dd class="num">${t.qty_open} מניות · כניסה ${fmt(t.entry_price)}</dd><dt>מחיר</dt><dd class="num">${fmt(p)}</dd><dt>שלב</dt><dd>${t.stage?`אחרי יעד ${t.stage}`:'לפני יעד 1'}</dd></dl>
+    <div class="field"><label>כמות למכירה</label><input type="number" id="sq" value="${t.qty_open}" min="1" max="${t.qty_open}"></div>
+    <div class="field"><label>סיבה</label><select id="sr"><option value="manual">החלטה שלי</option><option value="bos">המבנה נשבר במסגרת הזמן הגדולה</option></select></div>
+    ${t.stage===0?'<div class="note">מכירה לפני יעד 1 היא יציאה מוקדמת לפי השיטה ותירשם כסטייה (אלא אם המבנה נשבר).</div>':''}
+    <div class="bar" style="justify-content:flex-end"><button type="button" class="btn" id="mclose">ביטול</button><button type="button" class="btn pri" id="msell">מכור</button></div>`);
+  $('#mclose').onclick=()=>modal(''); $('#msell').onclick=async()=>{ const q=Math.max(1,Math.min(t.qty_open,+$('#sq').value||0)); const reason=$('#sr').value; const nt=E.manualSell(t,E.today(),p,q,reason); const cash=+me().cash+q*p; await DB.setCash(st.league,cash); me().cash=cash; await DB.updateTrade(row.id,nt); row.data=nt; row.state=nt.state; await DB.addFeed(st.league,'sell',`מכר ${t.symbol} · ${q} ב-${fmt(p)} (${reason==='bos'?'שבר מבנה':'ידני'})`); modal(''); render(); };
+}
+function stopModal(id){
+  const row=st.trades.find(t=>t.id===id); if(!row) return; const t=row.data, p=markOf(t.symbol);
+  modal(`<h2>העלאת סטופ · <span class="num">${esc(t.symbol)}</span></h2><dl><dt>סטופ נוכחי</dt><dd class="num">${fmt(t.stop)}</dd><dt>מחיר</dt><dd class="num">${fmt(p)}</dd></dl><div class="field"><label>סטופ חדש (רק למעלה, מתחת למחיר)</label><input type="number" id="ns" step="0.01" value="${t.stop}"></div><div class="bar" style="justify-content:flex-end"><button type="button" class="btn" id="mclose">ביטול</button><button type="button" class="btn pri" id="mstop">עדכן</button></div>`);
+  $('#mclose').onclick=()=>modal(''); $('#mstop').onclick=async()=>{ const ns=+$('#ns').value; if(!(ns>t.stop)||!(ns<p)){ alert('הסטופ חייב להיות גבוה מהנוכחי ונמוך מהמחיר'); return; } const nt=E.raiseStop(t,ns); await DB.updateTrade(row.id,nt); row.data=nt; modal(''); render(); };
+}
+async function refresh(full){
+  if(full){ st.leagues=await DB.leagues(); if(!st.leagues.length){ render(); return; } if(!st.league||!st.leagues.find(l=>l.id===st.league)) st.league=st.leagues[0].id; LS.set('smztrade.league',st.league);
+    $('#leaguesel').innerHTML=st.leagues.map(l=>`<option value="${l.id}" ${l.id===st.league?'selected':''}>${esc(l.name)}</option>`).join(''); }
+  st.members=await DB.members(st.league); st.trades=await DB.trades(st.league); st.snaps=await DB.snapshots(st.league); st.feed=await DB.feed(st.league);
+  if(me()){ await settleMine(); const eq=E.equity({cash:+me().cash},myTrades(),marks()); await DB.snapshot(st.league,E.today(),+eq.toFixed(2)); }
+  render();
+}
+function wire(){
+  document.addEventListener('click',async e=>{
+    const tab=e.target.closest('[data-tab]'); if(tab){ st.tab=tab.dataset.tab; LS.set('smztrade.tab',st.tab); render(); return; }
+    const per=e.target.closest('[data-per]'); if(per){ st.per=per.dataset.per; LS.set('smztrade.per',st.per); render(); return; }
+    const buy=e.target.closest('[data-buy]'); if(buy){ buyModal(buy.dataset.buy,buy.dataset.tf); return; }
+    const sell=e.target.closest('[data-sell]'); if(sell){ sellModal(sell.dataset.sell); return; }
+    const stp=e.target.closest('[data-stop]'); if(stp){ stopModal(stp.dataset.stop); return; }
+    if(e.target.id==='mbg') modal('');
+    if(e.target.id==='copyinv'){ const url=location.origin+location.pathname+'#join='+league().invite_code; try{ await navigator.clipboard.writeText(url); e.target.textContent='הועתק'; }catch(x){ prompt('קישור ההזמנה:',url); } }
+    if(e.target.id==='savename'){ const n=$('#myname').value.trim(); if(n){ await DB.setName(n); st.user.name=n; $('#me').textContent=n; const m=me(); if(m) m.name=n; render(); } }
+    if(e.target.id==='signout'){ await DB.signOut(); location.reload(); }
+    if(e.target.id==='mkleague'){ const name=$('#ln').value.trim()||'ליגה'; const plan=$('#lp').value.split('/').map(x=>+x).filter(x=>x>=0); const settings=Object.assign({},E.DEFAULTS,{capital:+$('#lc').value||100000,riskPct:+$('#lr').value||1,mode:$('#lm').value,plan:plan.length===3?plan:[50,25,25]}); const id=await DB.createLeague(name,settings); st.league=id; LS.set('smztrade.league',id); st.tab='league'; await refresh(true); }
+    if(e.target.id==='join'){ try{ const id=await DB.joinLeague($('#jc').value.trim()); st.league=id; LS.set('smztrade.league',id); st.tab='league'; await refresh(true); }catch(x){ alert('קוד לא תקין'); } }
+  });
+  document.addEventListener('input',e=>{ if(e.target.id==='q'){ st.q=e.target.value; const box=e.target.closest('.box'); const pos=e.target.selectionStart; box.querySelector('.in').innerHTML=signalsTable(); } });
+  $('#leaguesel').addEventListener('change',async e=>{ st.league=e.target.value; LS.set('smztrade.league',st.league); await refresh(false); });
+}
+function gate(){
+  $('#gate').hidden=false; $('#main').hidden=true;
+  $('#gate').innerHTML=`<div class="gate"><h2>כניסה</h2><p class="muted small">נשלח קוד חד-פעמי למייל. בלי סיסמה.</p><div class="field"><label>מייל</label><input type="email" id="gm" autocomplete="email"></div><div id="gcode" hidden class="field"><label>הקוד מהמייל</label><input type="text" id="gc" inputmode="numeric" autocomplete="one-time-code"></div><div class="err" id="gerr"></div><button type="button" class="btn pri" id="gsend">שלח קוד</button><button type="button" class="btn pri" id="gverify" hidden>כניסה</button></div>`;
+  $('#gsend').onclick=async()=>{ const em=$('#gm').value.trim(); if(!em) return; $('#gerr').textContent=''; try{ await DB.sendCode(em); $('#gcode').hidden=false; $('#gverify').hidden=false; $('#gsend').hidden=true; $('#gc').focus(); }catch(x){ $('#gerr').textContent='שליחה נכשלה: '+x.message; } };
+  $('#gverify').onclick=async()=>{ try{ st.user=await DB.verify($('#gm').value.trim(),$('#gc').value.trim()); await start(); }catch(x){ $('#gerr').textContent='קוד שגוי או שפג תוקפו'; } };
+}
+async function start(){
+  $('#gate').hidden=true; $('#main').hidden=false; $('#me').textContent=st.user.name||'';
+  const m=location.hash.match(/#join=([a-f0-9]+)/); if(m&&DB.mode==='supabase'){ try{ st.league=await DB.joinLeague(m[1]); LS.set('smztrade.league',st.league); }catch(e){} history.replaceState(null,'',location.pathname); }
+  await refresh(true);
+  const b=location.hash.match(/#buy=([A-Z0-9.-]+)(?:&tf=(d|w))?/i); if(b){ buyModal(b[1].toUpperCase(),b[2]||'d'); history.replaceState(null,'',location.pathname); }
+}
+(async function(){
+  try{ await loadScan(); }catch(e){ $('#sub').textContent='לא הצלחתי לטעון את הסריקה'; return; }
+  $('#sub').textContent=DB.mode==='supabase'?'ליגות משותפות':'גרסה מקומית · הנתונים בדפדפן הזה בלבד'; liveStatus(); pollQuotes(); wire();
+  const {user}=await DB.init(); if(!user){ gate(); return; } st.user=user; await start();
+})();
+})();
+</script>
+</body>
+</html>
