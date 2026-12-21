@@ -135,6 +135,8 @@ async function main() {
     let ok, asked = hot.length + (withCold ? cold.length : 0);
     if (t0 - lastFull >= FULL_EVERY) { ok = await fullPass(core, Q) + await quickPass(hotRest, Q); lastFull = t0; } else ok = await quickPass(hot, Q);
     if (withCold) ok += await quickPass(cold, Q);
+    // in extended hours many tickers have no trades yet; a price we already hold still counts
+    ok = (withCold ? hot.concat(cold) : hot).filter(s => Q[s]).length;
     if (ok >= asked * 0.8) {
       fs.writeFileSync(path.join(dir, 'quotes.json'), payload({ loopStart }));
       git(dir, ['add', 'quotes.json']); git(dir, prevSha ? ['commit', '-q', '--amend', '-m', 'quotes'] : ['commit', '-q', '-m', 'quotes']);
