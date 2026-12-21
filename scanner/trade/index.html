@@ -92,7 +92,7 @@ const local={
 const remote={
   mode:'supabase', sb:null, uid:null, names:{},
   async init(){ this.sb=window.supabase.createClient(CFG.supabaseUrl,CFG.anonKey); const {data}=await this.sb.auth.getSession(); if(!data.session) return {user:null}; this.uid=data.session.user.id; return {user:await this.user()}; },
-  async sendCode(email){ const {error}=await this.sb.auth.signInWithOtp({email,options:{shouldCreateUser:true}}); if(error) throw error; },
+  async sendCode(email){ const {error}=await this.sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}}); if(error) throw error; },
   async verify(email,token){ const {data,error}=await this.sb.auth.verifyOtp({email,token,type:'email'}); if(error) throw error; this.uid=data.user.id; return await this.user(); },
   async user(){ const {data}=await this.sb.from('profiles').select('id,name').eq('id',this.uid).maybeSingle(); return {id:this.uid,name:(data&&data.name)||''}; },
   async setName(n){ const {error}=await this.sb.from('profiles').update({name:n}).eq('id',this.uid); if(error) throw error; },
@@ -266,19 +266,20 @@ function wire(){
 }
 function gate(){
   $('#gate').hidden=false; $('#main').hidden=true;
-  $('#gate').innerHTML=`<div class="gate"><h2>כניסה</h2><p class="muted small">נשלח קוד חד-פעמי למייל. בלי סיסמה.</p><div class="field"><label>מייל</label><input type="email" id="gm" autocomplete="email"></div><div id="gcode" hidden class="field"><label>הקוד מהמייל</label><input type="text" id="gc" inputmode="numeric" autocomplete="one-time-code"></div><div class="err" id="gerr"></div><button type="button" class="btn pri" id="gsend">שלח קוד</button><button type="button" class="btn pri" id="gverify" hidden>כניסה</button></div>`;
-  $('#gsend').onclick=async()=>{ const em=$('#gm').value.trim(); if(!em) return; $('#gerr').textContent=''; try{ await DB.sendCode(em); $('#gcode').hidden=false; $('#gverify').hidden=false; $('#gsend').hidden=true; $('#gc').focus(); }catch(x){ $('#gerr').textContent='שליחה נכשלה: '+x.message; } };
+  $('#gate').innerHTML=`<div class="gate"><h2>כניסה</h2><p class="muted small">נשלח למייל קישור כניסה חד-פעמי. בלי סיסמה. לוחצים על הקישור והאתר נפתח מחובר.</p><div class="field"><label>מייל</label><input type="email" id="gm" autocomplete="email" value="${esc(LS.get('smztrade.email',''))}"></div><div class="ok" id="gok" hidden></div><div id="gcode" hidden class="field"><label>אם קיבלת קוד במקום קישור, הדבק אותו כאן</label><input type="text" id="gc" inputmode="numeric" autocomplete="one-time-code"></div><div class="err" id="gerr"></div><button type="button" class="btn pri" id="gsend">שלח קישור כניסה</button><button type="button" class="btn" id="gverify" hidden>כניסה עם קוד</button></div>`;
+  $('#gsend').onclick=async()=>{ const em=$('#gm').value.trim(); if(!em) return; $('#gerr').textContent=''; LS.set('smztrade.email',em); try{ await DB.sendCode(em); $('#gok').hidden=false; $('#gok').textContent='נשלח ל-'+em+'. פתח את המייל ולחץ על הקישור (אפשר גם בנייד). אם לא הגיע תוך דקה, בדוק בספאם.'; $('#gcode').hidden=false; $('#gverify').hidden=false; $('#gsend').textContent='שלח שוב'; }catch(x){ $('#gerr').textContent=/rate/i.test(x.message)?'יותר מדי בקשות: שירות המייל מאפשר 2 שליחות בשעה. נסה שוב מאוחר יותר.':'שליחה נכשלה: '+x.message; } };
   $('#gverify').onclick=async()=>{ try{ st.user=await DB.verify($('#gm').value.trim(),$('#gc').value.trim()); await start(); }catch(x){ $('#gerr').textContent='קוד שגוי או שפג תוקפו'; } };
 }
 async function start(){
   $('#gate').hidden=true; $('#main').hidden=false; $('#me').textContent=st.user.name||'';
-  const m=location.hash.match(/#join=([a-f0-9]+)/); if(m&&DB.mode==='supabase'){ try{ st.league=await DB.joinLeague(m[1]); LS.set('smztrade.league',st.league); }catch(e){} history.replaceState(null,'',location.pathname); }
+  const m=location.hash.match(/#join=([a-f0-9]+)/); const code=m?m[1]:LS.get('smztrade.pendingJoin',null); if(code&&DB.mode==='supabase'){ try{ st.league=await DB.joinLeague(code); LS.set('smztrade.league',st.league); }catch(e){} LS.set('smztrade.pendingJoin',null); history.replaceState(null,'',location.pathname); }
   await refresh(true);
   const b=location.hash.match(/#buy=([A-Z0-9.-]+)(?:&tf=(d|w))?/i); if(b){ buyModal(b[1].toUpperCase(),b[2]||'d'); history.replaceState(null,'',location.pathname); }
 }
 (async function(){
   try{ await loadScan(); }catch(e){ $('#sub').textContent='לא הצלחתי לטעון את הסריקה'; return; }
   $('#sub').textContent=DB.mode==='supabase'?'ליגות משותפות':'גרסה מקומית · הנתונים בדפדפן הזה בלבד'; liveStatus(); pollQuotes(); wire();
+  const pj=location.hash.match(/#join=([a-f0-9]+)/); if(pj) LS.set('smztrade.pendingJoin',pj[1]);
   const {user}=await DB.init(); if(!user){ gate(); return; } st.user=user; await start();
 })();
 })();
