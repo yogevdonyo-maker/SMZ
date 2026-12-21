@@ -40,6 +40,7 @@ table{ border-collapse:collapse; width:100%; font-size:13px; } th,td{ padding:7p
 @media (max-width:640px){ .tabs button{ padding:8px 10px; } th,td{ padding:6px 6px; } }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 tr.sig{ cursor:pointer; } tr.sig:hover td{ background:var(--bg2); } tr.planrow td{ background:var(--bg2); white-space:normal; padding:12px 14px; } .plan{ max-width:720px; } .plan dl{ display:grid; grid-template-columns:auto 1fr; gap:5px 14px; font-size:13.5px; margin:0; } .plan dt{ color:var(--muted); } .plan dd{ margin:0; }
+.rules .rb{ padding:8px 14px 10px; } .rules ul{ margin:4px 0; padding-inline-start:20px; max-width:85ch; } .rules li{ margin-bottom:6px; } .rules .box > h2{ font-size:14.5px; }
 </style>
 </head>
 <body>
@@ -47,7 +48,7 @@ tr.sig{ cursor:pointer; } tr.sig:hover td{ background:var(--bg2); } tr.planrow t
   <header class="head"><h1>מסחר לפי השיטה</h1><span class="sub" id="sub">טוען…</span><span class="live" id="live"></span><nav><a href="../insights/">תובנות AI</a><a href="../track/">מעקב ביצועים</a><a href="../">← לסורק</a></nav></header>
   <div id="gate" hidden></div>
   <div id="main" hidden>
-    <div class="bar" style="margin-bottom:12px"><div class="tabs" id="tabs"><button type="button" data-tab="home">תיק</button><button type="button" data-tab="history">היסטוריה</button><button type="button" data-tab="league">ליגה</button><button type="button" data-tab="settings">הגדרות</button></div><select id="leaguesel" aria-label="ליגה"></select><span class="muted small" id="me"></span></div>
+    <div class="bar" style="margin-bottom:12px"><div class="tabs" id="tabs"><button type="button" data-tab="home">תיק</button><button type="button" data-tab="history">היסטוריה</button><button type="button" data-tab="league">ליגה</button><button type="button" data-tab="settings">הגדרות</button><button type="button" data-tab="rules">כללים</button></div><select id="leaguesel" aria-label="ליגה"></select><span class="muted small" id="me"></span></div>
     <div id="view"></div>
   </div>
   <div id="modal"></div>
@@ -185,8 +186,8 @@ async function settleMine(){
 /* ---------- rendering ---------- */
 function render(){
   for(const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed',String(b.dataset.tab===st.tab));
-  const v=$('#view'); if(!league()){ if(st.tab==='settings'){ v.innerHTML=settingsView(); return; } v.innerHTML=`<div class="note">עדיין אין לך ליגה. <b>ליגה</b> היא גם התיק שלך: צור אחת בהגדרות (או הצטרף עם קוד הזמנה של חבר) ותוכל להתחיל לקנות.</div><p><button type="button" class="btn pri" data-tab="settings">להגדרות</button></p>`; return; }
-  v.innerHTML={home,history,leagueView,settingsView}[st.tab==='league'?'leagueView':st.tab==='settings'?'settingsView':st.tab]();
+  const v=$('#view'); if(!league()){ if(st.tab==='settings'){ v.innerHTML=settingsView(); return; } if(st.tab==='rules'){ v.innerHTML=rulesView(); return; } v.innerHTML=`<div class="note">עדיין אין לך ליגה. <b>ליגה</b> היא גם התיק שלך: צור אחת בהגדרות (או הצטרף עם קוד הזמנה של חבר) ותוכל להתחיל לקנות.</div><p><button type="button" class="btn pri" data-tab="settings">להגדרות</button></p>`; return; }
+  v.innerHTML={home,history,leagueView,settingsView,rules:rulesView}[st.tab==='league'?'leagueView':st.tab==='settings'?'settingsView':st.tab]();
 }
 function tiles(){
   const T=myTrades(), M=marks(), m=me(), eq=E.equity({cash:+m.cash},T,M), s=E.stats(T,M), open=T.filter(t=>t.state==='open');
@@ -243,6 +244,43 @@ function settingsView(){
   ${DB.mode==='supabase'?`<div class="box" style="margin-top:12px"><h2>הצטרפות לליגה</h2><div style="padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="field" style="min-width:200px"><label>קוד הזמנה</label><input type="text" id="jc"></div><button type="button" class="btn" id="join">הצטרף</button></div></div>`:`<div class="note" style="margin-top:12px">הגרסה הזו שומרת את הנתונים בדפדפן הזה בלבד. ליגות עם חברים נפתחות כשמחברים את Supabase ב-<code>config.js</code>.</div>`}`;
 }
 
+function rulesView(){
+  const S=settings(), L=league(); const plan=S.plan||[50,25,25];
+  return `<div class="rules">
+  <div class="note" style="max-width:none"><b>מסחר וירטואלי לפי שיטת Smart Money Zones של פיטר דיקרלו.</b> כסף מדומה, מחירי שוק אמיתיים. המטרה: לבדוק מי סוחר לפי השיטה בצורה הכי עקבית, לא מי מהמר הכי גדול.${L?` הכללים למטה הם של הליגה "${esc(L.name)}".`:''}</div>
+  <div class="box" style="margin-top:12px"><h2>1 · מה קונים</h2><div class="rb">
+    <ul><li>קונים רק מ<b>איתותי הסורק</b>: מניה שהמחיר שלה חזר ל-<b>Smart Money Zone</b> (תיקון של 78.6%–82.6% מרגל עולה), עם אישור (BX Trender מתהפך או Stoch RSI שבועי במכירת יתר), יחס סיכוי/סיכון 3 ומעלה ומבנה שבועי עולה. בסורק זה מסומן <span class="badge A">כניסה מאושרת</span>.</li>
+    ${S.mode==='book'?`<li>הליגה במצב <b>"לפי הספר"</b>: כפתור הקנייה קיים רק בכניסה מאושרת (A)${S.allowB?' וגם ב-B':''}. אין קנייה חופשית של מניה כלשהי.</li>`:`<li>הליגה במצב <b>חופשי</b>: אפשר לקנות גם דירוגים אחרים, אבל כל סטייה מהספר נרשמת ופוגעת בציון המשמעת.</li>`}
+    <li><b>לא רודפים.</b> אם המחיר החי כבר יצא מעל אזור הקנייה, הקנייה חסומה. ואם המחיר מתחת לשפל הטווח, המבנה בסכנה והקנייה חסומה.</li>
+    <li>הקנייה היא תמיד במחיר החי (או בסגירה האחרונה כשהשוק סגור). אין פקודות לימיט.</li>
+    <li>עד <b>${S.maxOpen} פוזיציות</b> פתוחות בו-זמנית.</li></ul></div></div>
+  <div class="box" style="margin-top:12px"><h2>2 · כמה קונים</h2><div class="rb">
+    <ul><li>לא בוחרים כמות. בכל עסקה מסכנים <b>${S.riskPct}% מההון</b> (על ${money(S.capital)} = ${money(S.capital*S.riskPct/100)}): הכמות = הסיכון חלקי המרחק מהכניסה לסטופ. ככה כל עסקה היא בדיוק <b>1R</b>, וסטופ רחוק אומר פוזיציה קטנה.</li>
+    <li>R הוא יחידת הסיכון: +2R = הרווחת פי שניים ממה שסיכנת; −1R = נעצרת בסטופ. כל הסטטיסטיקה והדירוג משתמשים ב-R כדי להשוות בין עסקאות שונות.</li>
+    <li>אין הגדלת פוזיציה ("ממוצע למטה") ואין פוזיציה כפולה באותה מניה.</li></ul></div></div>
+  <div class="box" style="margin-top:12px"><h2>3 · סטופ</h2><div class="rb">
+    <ul><li><b>סטופ מבני</b> (ברירת מחדל): 2% מתחת לשפל הטווח. <b>סטופ צמוד</b> (אגרסיבי): 2% מתחת ל-SMZ. בוחרים בקנייה; אחר כך אי אפשר להוריד את הסטופ, רק להעלות.</li>
+    <li>הסטופ הוא <b>בסגירה יומית</b>: פתיל שחודר ביום המסחר לא סוגר; סגירה מתחת לסטופ סוגרת את כל מה שנשאר במחיר הסגירה, אוטומטית, בלי שאלות.</li></ul></div></div>
+  <div class="box" style="margin-top:12px"><h2>4 · יעדים ותוכנית היציאה</h2><div class="rb">
+    <ul><li><b>יעד 1</b> = שיא הטווח (בכניסה עמוקה מתחת ל-SMZ: תחתית ה-SMZ). <b>יעד 2</b> ו-<b>3</b>: הרחבות 1.272 ו-1.618.</li>
+    <li>התוכנית רצה אוטומטית: בנגיעה ב<b>יעד 1</b> נמכרים <b>${plan[0]}%</b> מהפוזיציה${S.beAfterT1?' והסטופ עולה למחיר הכניסה (מכאן העסקה לא יכולה להפסיד)':''}; ב<b>יעד 2</b> עוד <b>${plan[1]}%</b> והסטופ עולה ליעד 1; ב<b>יעד 3</b> נמכרת היתרה.</li>
+    <li>היעדים הם לפי <b>השיא היומי</b> (כמו פקודת מכירה מונחת). הסילוק נעשה אחרי סגירת המסחר בכל יום.</li></ul></div></div>
+  <div class="box" style="margin-top:12px"><h2>5 · מה מותר ידנית</h2><div class="rb">
+    <ul><li><b>מכירה אחרי יעד 1</b> (מלאה או חלקית): חופשי. הרווח כבר מובטח.</li>
+    <li><b>מכירה לפני יעד 1</b>: מותרת, אבל נרשמת כ<span class="badge dev">יציאה מוקדמת</span> ופוגעת בציון המשמעת — אלא אם מסמנים "המבנה נשבר במסגרת הזמן הגדולה", שזו יציאה לפי הספר.</li>
+    <li><b>העלאת סטופ</b>: מותרת תמיד (רק למעלה, מתחת למחיר).</li>
+    <li>אסור: הורדת סטופ, הגדלת פוזיציה, ביטול התוכנית.</li></ul></div></div>
+  <div class="box" style="margin-top:12px"><h2>6 · ציון משמעת</h2><div class="rb">
+    <ul><li>כל סוחר מתחיל מ-100. כל סטייה מורידה: יציאה מוקדמת (−10), כניסה ב-B (−5), כניסה עמוקה מדי (−5), מרדף מעל האזור (−15), קנייה שלא מהסורק (−10). הניקוד מנורמל למספר העסקאות, כך שסוחר פעיל לא נענש על עצם הפעילות.</li>
+    <li>הציון מוצג ליד כל סוחר בטבלת הליגה. מי שמרוויח עם ציון נמוך — הרוויח למרות השיטה, לא בזכותה.</li></ul></div></div>
+  <div class="box" style="margin-top:12px"><h2>7 · הדירוג</h2><div class="rb">
+    <ul><li>הטבלה מדורגת לפי <b>תשואה</b> על ההון, ולצידה R מצטבר, מספר עסקאות, אחוז הצלחה ומשמעת. אפשר לסנן: היום / שבוע / חודש / רבעון / YTD / שנה / הכול — לפי תאריך הכניסה והצילום היומי של שווי התיק.</li>
+    <li>הרווח/הפסד בטבלאות הוא <b>ברוטו</b>. עמודת "נטו" מציגה את התוצאה אחרי עמלה של <b>$${S.fee} לפקודה</b> (קנייה + כל מכירה) ו<b>מס רווח הון ${S.taxPct}%</b> על התוצאה (הפסד מקבל זיכוי באותו שיעור).</li>
+    <li>כולם רואים את הפוזיציות והעסקאות של כולם. זו התחרות.</li></ul></div></div>
+  <div class="box" style="margin-top:12px"><h2>8 · מה זה לא</h2><div class="rb">
+    <ul><li>לא ברוקר ולא כסף אמיתי. לא ייעוץ השקעות. הסורק הוא חישוב מכני של כללי השיטה על מחירי סגירה, והוא טועה — ראו <a href="../track/">מעקב ביצועים</a> לנתונים האמיתיים על כמה האיתותים עובדים.</li></ul></div></div>
+  </div>`;
+}
 /* ---------- actions ---------- */
 function modal(html){ $('#modal').innerHTML=html?`<div class="modal" id="mbg"><div class="card">${html}</div></div>`:''; }
 function buyModal(sym,tf){
@@ -305,7 +343,8 @@ function wire(){
 }
 function gate(){
   $('#gate').hidden=false; $('#main').hidden=true;
-  $('#gate').innerHTML=`<div class="gate"><h2>כניסה</h2><p class="muted small">נשלח למייל קישור כניסה חד-פעמי. בלי סיסמה. לוחצים על הקישור והאתר נפתח מחובר.</p><div class="field"><label>מייל</label><input type="email" id="gm" autocomplete="email" value="${esc(LS.get('smztrade.email',''))}"></div><div class="ok" id="gok" hidden></div><div id="gcode" hidden class="field"><label>אם קיבלת קוד במקום קישור, הדבק אותו כאן</label><input type="text" id="gc" inputmode="numeric" autocomplete="one-time-code"></div><div class="err" id="gerr"></div><button type="button" class="btn pri" id="gsend">שלח קישור כניסה</button><button type="button" class="btn" id="gverify" hidden>כניסה עם קוד</button></div>`;
+  $('#gate').innerHTML=`<div class="gate"><h2>כניסה</h2><p class="muted small">נשלח למייל קישור כניסה חד-פעמי. בלי סיסמה. לוחצים על הקישור והאתר נפתח מחובר. <a href="#rules" id="gaterules">כללי המסחר</a></p><div class="field"><label>מייל</label><input type="email" id="gm" autocomplete="email" value="${esc(LS.get('smztrade.email',''))}"></div><div class="ok" id="gok" hidden></div><div id="gcode" hidden class="field"><label>אם קיבלת קוד במקום קישור, הדבק אותו כאן</label><input type="text" id="gc" inputmode="numeric" autocomplete="one-time-code"></div><div class="err" id="gerr"></div><button type="button" class="btn pri" id="gsend">שלח קישור כניסה</button><button type="button" class="btn" id="gverify" hidden>כניסה עם קוד</button></div>`;
+  $('#gaterules').onclick=e=>{ e.preventDefault(); const g=$('#gate'); const r=g.querySelector('.rules'); if(r){ r.remove(); return; } const d=document.createElement('div'); d.className='rules'; d.style.maxWidth='860px'; d.style.margin='0 auto'; d.innerHTML=rulesView(); g.appendChild(d); d.scrollIntoView({behavior:'smooth'}); };
   $('#gsend').onclick=async()=>{ const em=$('#gm').value.trim(); if(!em) return; $('#gerr').textContent=''; LS.set('smztrade.email',em); try{ await DB.sendCode(em); $('#gok').hidden=false; $('#gok').textContent='נשלח ל-'+em+'. פתח את המייל ולחץ על הקישור (אפשר גם בנייד). אם לא הגיע תוך דקה, בדוק בספאם.'; $('#gcode').hidden=false; $('#gverify').hidden=false; $('#gsend').textContent='שלח שוב'; }catch(x){ $('#gerr').textContent=/rate/i.test(x.message)?'יותר מדי בקשות: שירות המייל מאפשר 2 שליחות בשעה. נסה שוב מאוחר יותר.':'שליחה נכשלה: '+x.message; } };
   $('#gverify').onclick=async()=>{ try{ st.user=await DB.verify($('#gm').value.trim(),$('#gc').value.trim()); await start(); }catch(x){ $('#gerr').textContent='קוד שגוי או שפג תוקפו'; } };
 }
