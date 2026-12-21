@@ -92,6 +92,12 @@ async function remoteQuotes() {
 
 async function main() {
   const scan = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'scan.json'), 'utf8'));
+  if (opt('probe')) {   // diagnostics: one quick pass on a few symbols, timings printed, nothing published
+    const Q = {}; const sample = ['SPY', 'AAPL', 'URBN', 'OKLO', 'NVDA', 'HOOD', 'BTC-USD', 'GASS']; const t0 = now();
+    const meta = await chartMeta('SPY'); console.log('SPY meta', JSON.stringify({ price: meta.regularMarketPrice, time: meta.regularMarketTime, ctp: meta.currentTradingPeriod }));
+    const ok = await quickPass(sample, Q); console.log('quickPass', ok, 'of', sample.length, 'in', (now() - t0).toFixed(1) + 's', JSON.stringify(Q));
+    const t1 = now(); const ok2 = await fullPass(sample, Q); console.log('fullPass', ok2, 'in', (now() - t1).toFixed(1) + 's', JSON.stringify(Q)); return;
+  }
   const syms = scan.rows.map(r => r.s); const force = !!opt('force'); const loop = !!opt('loop');
   const hot = scan.rows.filter(isHot).map(r => r.s), cold = scan.rows.filter(r => !isHot(r)).map(r => r.s);
   const core = scan.rows.filter(isCore).map(r => r.s), hotRest = scan.rows.filter(r => isHot(r) && !isCore(r)).map(r => r.s);
