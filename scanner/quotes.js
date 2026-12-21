@@ -29,6 +29,39 @@ const isHot = r => isCore(r) || (r.d && HOT_GRADES.has(r.d.g)) || (r.w && HOT_GR
 const MAX_RUN = 5 * 3600 + 40 * 60;   // a GitHub job may run 6 hours; hand over before that
 const FRESH = 150;                    // a published file younger than this means another run is feeding the branch
 
+// v7 quote: up to ~100 symbols per request, with pre-market and after-hours prices; needs a cookie + crumb pair
+let CRUMB = null;
+async function crumb() {
+  if (CRUMB) return CRUMB;
+  const r = await fetch('https://fc.yahoo.com', { headers: { 'User-Agent': UA }, redirect: 'manual' });
+  const cookie = (r.headers.get('set-cookie') || '').split(',').map(c => c.split(';')[0].trim()).filter(c => /^(A1|A3|A1S|B)=/.test(c)).join('; ');
+  const c = await fetch('https://query2.finance.yahoo.com/v1/test/getcrumb', { headers: { 'User-Agent': UA, Cookie: cookie } });
+  const text = await c.text(); if (!c.ok || !text || text.includes('<')) throw new Error('no crumb');
+  return (CRUMB = { cookie, crumb: text });
+}
+// returns {sym: [price, time, lo, hi, session]} using the newest of regular / pre / post prices
+async function quotesV7(syms) {
+  const { cookie, crumb: cr } = await crumb(); const out = {};
+  const fields = 'regularMarketPrice,regularMarketTime,regularMarketDayLow,regularMarketDayHigh,preMarketPrice,preMarketTime,postMarketPrice,postMarketTime,marketState';
+  for (let i = 0; i < syms.length; i += 100) {
+    const ch = syms.slice(i, i + 100);
+    const url = `https://query2.finance.yahoo.com/v7/finance/quote?symbols=${ch.map(s => encodeURIComponent(ysym(s))).join(',')}&fields=${fields}&crumb=${encodeURIComponent(cr)}`;
+    const r = await fetch(url, { headers: { 'User-Agent': UA, Cookie: cookie } });
+    if (r.status === 401 || r.status === 403) { CRUMB = null; throw new Error('crumb rejected ' + r.status); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); const back = {}; for (const s of ch) back[ysym(s)] = s;
+    for (const q of (j.quoteResponse && j.quoteResponse.result) || []) {
+      const s = back[q.symbol]; if (!s) continue;
+      let p = q.regularMarketPrice, t = q.regularMarketTime || 0, ses = 'reg';
+      if (q.preMarketPrice != null && q.preMarketTime > t) { p = q.preMarketPrice; t = q.preMarketTime; ses = 'pre'; }
+      if (q.postMarketPrice != null && q.postMarketTime > t) { p = q.postMarketPrice; t = q.postMarketTime; ses = 'post'; }
+      if (p == null || !t) continue;
+      out[s] = [px(p), t, px(q.regularMarketDayLow), px(q.regularMarketDayHigh), ses];
+    }
+  }
+  return out;
+}
+
 async function yahoo(pathAndQuery) {
   let err;
   for (let a = 0; a < 3; a++) {
@@ -61,11 +94,18 @@ async function fullPass(syms, Q) {
 }
 // quick pass: 20 tickers per request, price and time only; the range is widened by what we see
 async function quickPass(syms, Q) {
+  // v7 quote first (extended hours, 100 symbols a request); spark is the fallback
+  try {
+    const got = await quotesV7(syms); let ok = 0;
+    for (const s of Object.keys(got)) { const v = got[s], old = Q[s]; if (old && old[1] > v[1]) continue; const sameDay = old && old[1] && Math.abs(v[1] - old[1]) < 20 * 3600;
+      Q[s] = [v[0], v[1], v[2] != null ? v[2] : (sameDay && old[2] != null ? Math.min(old[2], v[0]) : v[0]), v[3] != null ? v[3] : (sameDay && old[3] != null ? Math.max(old[3], v[0]) : v[0])]; ok++; }
+    if (ok >= syms.length * 0.5) return ok;
+  } catch (e) { console.log('v7 quote failed: ' + e.message + ' – using spark'); }
   const chunks = []; for (let i = 0; i < syms.length; i += 20) chunks.push(syms.slice(i, i + 20));
   let ok = 0;
   await pool(chunks, 4, async ch => {
     try {
-      const j = await yahoo(`/v8/finance/spark?symbols=${ch.map(s => encodeURIComponent(ysym(s))).join(',')}&range=1d&interval=5m&includePrePost=true`);
+      const j = await yahoo(`/v8/finance/spark?symbols=${ch.map(s => encodeURIComponent(ysym(s))).join(',')}&range=1d&interval=1d&includePrePost=true`);
       for (const s of ch) {
         const v = j[ysym(s)]; if (!v || !v.close || !v.timestamp) continue;
         let i = v.close.length - 1; while (i >= 0 && v.close[i] == null) i--; if (i < 0) continue;   // the newest bar with a price
@@ -95,7 +135,8 @@ async function main() {
   if (opt('probe')) {   // diagnostics: one quick pass on a few symbols, timings printed, nothing published
     const Q = {}; const sample = ['SPY', 'AAPL', 'URBN', 'OKLO', 'NVDA', 'HOOD', 'BTC-USD', 'GASS']; const t0 = now();
     const meta = await chartMeta('SPY'); console.log('SPY meta', JSON.stringify({ price: meta.regularMarketPrice, time: meta.regularMarketTime, ctp: meta.currentTradingPeriod }));
-    for (const qs of ['range=1d&interval=1d', 'range=1d&interval=5m', 'range=1d&interval=1m', 'range=1d&interval=1d&includePrePost=true', 'range=1d&interval=5m&includePrePost=true', 'range=1d&interval=15m&includePrePost=true']) {
+    try { const t2 = now(); const v7 = await quotesV7(sample); console.log('v7', Object.keys(v7).length, 'in', (now() - t2).toFixed(1) + 's', JSON.stringify(v7)); } catch (e) { console.log('v7 ERROR', e.message); }
+    for (const qs of ['range=1d&interval=1d&includePrePost=true']) {
       try { const j = await yahoo(`/v8/finance/spark?symbols=SPY,URBN&${qs}`); const v = j.SPY || (j.spark && j.spark.result && j.spark.result[0]); console.log('spark', qs, 'keys', Object.keys(j).join(','), 'SPY last', v && v.timestamp ? v.timestamp.slice(-1)[0] + ' ' + v.close.slice(-1)[0] + ' n=' + v.close.length : JSON.stringify(j).slice(0, 200)); }
       catch (e) { console.log('spark', qs, 'ERROR', e.message); }
     }
