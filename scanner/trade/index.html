@@ -95,7 +95,7 @@ const remote={
   async sendCode(email){ const {error}=await this.sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}}); if(error) throw error; },
   async verify(email,token){ const {data,error}=await this.sb.auth.verifyOtp({email,token,type:'email'}); if(error) throw error; this.uid=data.user.id; return await this.user(); },
   async user(){ const {data}=await this.sb.from('profiles').select('id,name').eq('id',this.uid).maybeSingle(); return {id:this.uid,name:(data&&data.name)||''}; },
-  async setName(n){ const {error}=await this.sb.from('profiles').update({name:n}).eq('id',this.uid); if(error) throw error; },
+  async setName(n){ const {error}=await this.sb.from('profiles').upsert({id:this.uid,name:n}); if(error) throw error; },
   async leagues(){ const {data,error}=await this.sb.from('leagues').select('*').order('created_at'); if(error) throw error; return data; },
   async createLeague(name,settings){ const {data,error}=await this.sb.from('leagues').insert({name,owner:this.uid,settings}).select().single(); if(error) throw error; await this.sb.rpc('join_league',{code:data.invite_code}); return data.id; },
   async joinLeague(code){ const {data,error}=await this.sb.rpc('join_league',{code}); if(error) throw error; return data; },
@@ -250,7 +250,8 @@ async function refresh(full){
   render();
 }
 function wire(){
-  document.addEventListener('click',async e=>{
+  document.addEventListener('click',e=>{ onClick(e).catch(x=>{ console.error(x); alert('שגיאה: '+(x&&x.message||x)); }); });
+  async function onClick(e){
     const tab=e.target.closest('[data-tab]'); if(tab){ st.tab=tab.dataset.tab; LS.set('smztrade.tab',st.tab); render(); return; }
     const per=e.target.closest('[data-per]'); if(per){ st.per=per.dataset.per; LS.set('smztrade.per',st.per); render(); return; }
     const buy=e.target.closest('[data-buy]'); if(buy){ buyModal(buy.dataset.buy,buy.dataset.tf); return; }
@@ -263,7 +264,7 @@ function wire(){
     if(e.target.id==='import'){ const db=LS.get('smztrade.db',null); if(!db||!league()) return; e.target.disabled=true; let cash=+me().cash; for(const t of db.trades){ if(t.imported) continue; const d=t.data; cash-=d.qty*d.entry_price; for(const l of d.legs) cash+=l.qty*l.price; const row=await DB.insertTrade(st.league,d); st.trades.push(row); t.imported=true; } await DB.setCash(st.league,+cash.toFixed(2)); me().cash=cash; LS.set('smztrade.db',db); await DB.addFeed(st.league,'join','ייבא עסקאות מהגרסה המקומית'); await refresh(false); st.tab='home'; render(); }
     if(e.target.id==='mkleague'){ const name=$('#ln').value.trim()||'ליגה'; const plan=$('#lp').value.split('/').map(x=>+x).filter(x=>x>=0); const settings=Object.assign({},E.DEFAULTS,{capital:+$('#lc').value||100000,riskPct:+$('#lr').value||1,mode:$('#lm').value,plan:plan.length===3?plan:[50,25,25],fee:+$('#lf').value||0,taxPct:+$('#lt').value||0}); const id=await DB.createLeague(name,settings); st.league=id; LS.set('smztrade.league',id); st.tab='league'; await refresh(true); }
     if(e.target.id==='join'){ try{ const id=await DB.joinLeague($('#jc').value.trim()); st.league=id; LS.set('smztrade.league',id); st.tab='league'; await refresh(true); }catch(x){ alert('קוד לא תקין'); } }
-  });
+  }
   document.addEventListener('input',e=>{ if(e.target.id==='q'){ st.q=e.target.value; const box=e.target.closest('.box'); const pos=e.target.selectionStart; box.querySelector('.in').innerHTML=signalsTable(); } });
   $('#leaguesel').addEventListener('change',async e=>{ st.league=e.target.value; LS.set('smztrade.league',st.league); await refresh(false); });
 }
