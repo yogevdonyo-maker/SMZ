@@ -167,6 +167,7 @@ details.how li{ margin-bottom:5px; }
 .warn{ color:var(--amber); }
 .tag.new{ background:var(--up-bg); color:var(--up); font-weight:600; } .stc{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:2px; } .since{ color:var(--dim); font-size:11px; white-space:nowrap; } .since.new{ color:var(--up); }
 .buylink{ font-weight:600; }
+.gl{ font-weight:700; letter-spacing:.02em; }
 </style>
 </head>
 <body>
@@ -281,7 +282,7 @@ function priceHTML(r){ const c=cur(r); return `<b>${c.q?'<i class="lv"></i>':''}
 const posPct=(a,p)=>Math.max(0,Math.min(100,(p-a.lo)/(a.hi-a.lo)*100));
 /* return since the grade began: from the close of the first day of the grade (a.sp) to the live price, or the last close */
 function sinceRet(r,a){ if(a.sp==null||!a.since) return null; const c=cur(r); return {pct:(c.p/a.sp-1)*100,live:!!c.q,from:a.sp}; }
-function sinceHTML(r,a){ const g=a.g; if(!a.since) return ''; if(a.since===SCAN.asOf) return `<small class="since new">מהסגירה האחרונה</small>`; const sr=sinceRet(r,a); return `<small class="since">מאז ${heDate(a.since)}${sr?` · <span class="num ${sr.pct>=0?'upc':'dnc'}">${pct(sr.pct,1)}</span>`:''}</small>`; }
+function sinceHTML(r,a){ const g=a.g; if(!a.since) return ''; if(a.since===SCAN.asOf) return `<small class="since new">מהסגירה האחרונה</small>`; const sr=sinceRet(r,a); return `<small class="since">מאז ${heDate(a.since)}${sr?` · <span class="num ${g==='A'?(sr.pct>=0?'upc':'dnc'):''}">${pct(sr.pct,1)}</span>`:''}</small>`; }
 function entryLine(r,a){ const sr=sinceRet(r,a); if(!sr) return ''; const Z=lv(a), T1=a.t1||Z.t1; const toT=(T1/sr.from-1)*100, toS=(a.ss/sr.from-1)*100; return `<span class="num ${sr.pct>=0?'upc':'dnc'}" style="font-weight:600">${pct(sr.pct,2)}</span> <small>${a.g==='A'?'ממחיר הכניסה':'מהסגירה שבה המצב התחיל'} <span class="num">${fmt(sr.from)}</span> בסגירת ${heDate(a.since)}${sr.live?' · מתעדכן בזמן אמת':' · לפי הסגירה האחרונה'} · ליעד 1 <span class="num">${pct(toT,0)}</span> · לסטופ <span class="num">${pct(toS,0)}</span></small>`; }
 /* distance from the price now (live, else the last close) to the stops and target 1 */
 function distLine(r,a){ const c=cur(r), Z=lv(a), T1=a.t1||Z.t1; const d=x=>`<span class="num ${x>=0?'upc':'dnc'}">${pct(x,1)}</span>`; return `לסטופ המבני ${d((a.ss/c.p-1)*100)}${a.sl!=null?` · לסטופ הצמוד ${d((a.sl/c.p-1)*100)}`:''} · ליעד 1 ${d((T1/c.p-1)*100)} <small>${c.q?'מהמחיר החי':'מהסגירה האחרונה'} <span class="num">${fmt(c.p)}</span></small>`; }
@@ -326,7 +327,7 @@ function render(){
   for(const b of document.querySelectorAll('[data-tf]')) b.setAttribute('aria-pressed',String(b.dataset.tf===st.tf));
   for(const b of document.querySelectorAll('[data-ix]')) b.setAttribute('aria-pressed',String(b.dataset.ix===st.ix));
   const base=visible(); const cnt={}; for(const r of base){ const g=gOf(r[st.tf]); cnt[g]=(cnt[g]||0)+1; }
-  $('#chips').innerHTML=ORDER.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${st.grades.includes(g)}" title="${G[g].h}"><i class="dot d-${g}"></i><b class="num">${cnt[g]||0}</b><span>${G[g].t}</span></button>`).join('');
+  $('#chips').innerHTML=ORDER.map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${st.grades.includes(g)}" title="${G[g].h}"><i class="dot d-${g}"></i><b class="num">${cnt[g]||0}</b><span><b class="gl num">${g==='N'?'–':g}</b> · ${G[g].t}</span></button>`).join('');
   const searching=!!st.q.trim();
   let rows=base.filter(r=>searching||st.grades.includes(gOf(r[st.tf])));
   const key={sc:r=>-r[st.tf].sc,rr:r=>-(r[st.tf].rr||0),pos:r=>-r[st.tf].pos,s:r=>0,new:r=>-(r[st.tf].since||'').replace(/-/g,'')}[st.sort];
@@ -347,7 +348,7 @@ function rowHTML(r){
   return `<div class="item"><div class="row" role="button" tabindex="0" data-s="${r.s}" aria-expanded="${open}">
     <span class="sym"><b class="num">${esc(r.s)}</b>${idx}${isNew}${mailCtl(r.s)}<small>${esc(r.n)}</small></span>
     <span class="price num">${priceHTML(r)}</span>
-    <span class="st"><span class="stc"><span><span class="badge g-${g}">${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span><span class="sinceslot">${sinceHTML(r,a)}</span></span>
+    <span class="st"><span class="stc"><span><span class="badge g-${g}"><b class="gl num">${g==='N'?'–':g}</b> ${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span><span class="sinceslot">${sinceHTML(r,a)}</span></span>
     <span class="posw"><span class="pos" style="display:block"><i class="zs"></i><i class="zi"></i><i class="pt" style="left:${p.toFixed(1)}%"></i></span></span>
     <span class="nums">
       <span><span class="k">SMZ</span><span class="num">${fmt(Z.smzBot)}–${fmt(Z.smzTop)}</span></span>
