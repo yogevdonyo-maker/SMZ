@@ -95,6 +95,10 @@ async function main() {
   if (opt('probe')) {   // diagnostics: one quick pass on a few symbols, timings printed, nothing published
     const Q = {}; const sample = ['SPY', 'AAPL', 'URBN', 'OKLO', 'NVDA', 'HOOD', 'BTC-USD', 'GASS']; const t0 = now();
     const meta = await chartMeta('SPY'); console.log('SPY meta', JSON.stringify({ price: meta.regularMarketPrice, time: meta.regularMarketTime, ctp: meta.currentTradingPeriod }));
+    for (const qs of ['range=1d&interval=1d', 'range=1d&interval=5m', 'range=1d&interval=1m', 'range=1d&interval=1d&includePrePost=true', 'range=1d&interval=5m&includePrePost=true', 'range=1d&interval=15m&includePrePost=true']) {
+      try { const j = await yahoo(`/v8/finance/spark?symbols=SPY,URBN&${qs}`); const v = j.SPY || (j.spark && j.spark.result && j.spark.result[0]); console.log('spark', qs, 'keys', Object.keys(j).join(','), 'SPY last', v && v.timestamp ? v.timestamp.slice(-1)[0] + ' ' + v.close.slice(-1)[0] + ' n=' + v.close.length : JSON.stringify(j).slice(0, 200)); }
+      catch (e) { console.log('spark', qs, 'ERROR', e.message); }
+    }
     const ok = await quickPass(sample, Q); console.log('quickPass', ok, 'of', sample.length, 'in', (now() - t0).toFixed(1) + 's', JSON.stringify(Q));
     const t1 = now(); const ok2 = await fullPass(sample, Q); console.log('fullPass', ok2, 'in', (now() - t1).toFixed(1) + 's', JSON.stringify(Q)); return;
   }
