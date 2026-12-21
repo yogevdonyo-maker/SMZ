@@ -103,3 +103,12 @@ drop policy if exists p_snap_write on snapshots; create policy p_snap_write on s
 
 drop policy if exists p_feed_read on feed; create policy p_feed_read on feed for select using (is_member(league_id));
 drop policy if exists p_feed_insert on feed; create policy p_feed_insert on feed for insert with check (user_id = auth.uid() and is_member(league_id));
+
+-- API access for signed-in users (needed when the project was created without "grant API access to new tables automatically");
+-- row security above still limits every user to their own rows and leagues
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant execute on functions to authenticated;
