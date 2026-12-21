@@ -39,6 +39,7 @@ table{ border-collapse:collapse; width:100%; font-size:13px; } th,td{ padding:7p
 .chart{ direction:ltr; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); padding:6px; } .chart svg{ display:block; width:100%; height:160px; }
 @media (max-width:640px){ .tabs button{ padding:8px 10px; } th,td{ padding:6px 6px; } }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+tr.sig{ cursor:pointer; } tr.sig:hover td{ background:var(--bg2); } tr.planrow td{ background:var(--bg2); white-space:normal; padding:12px 14px; } .plan{ max-width:720px; } .plan dl{ display:grid; grid-template-columns:auto 1fr; gap:5px 14px; font-size:13.5px; margin:0; } .plan dt{ color:var(--muted); } .plan dd{ margin:0; }
 </style>
 </head>
 <body>
@@ -66,7 +67,39 @@ const sg=n=>n==null?'':n>0?'up':n<0?'dn':'';
 const heDate=d=>{ if(!d) return ''; const [y,m,dd]=String(d).slice(0,10).split('-'); return `${+dd}.${+m}.${y.slice(2)}`; };
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 const REPO=(()=>{ const m=location.hostname.match(/^([^.]+)\.github\.io$/), seg=location.pathname.split('/').filter(Boolean)[0]; return m&&seg?m[1]+'/'+seg:'yogevdonyo-maker/SMZ'; })();
-const TF={d:'יומי',w:'שבועי'}; const REASON={t1:'יעד 1',t2:'יעד 2',t3:'יעד 3',stop:'סטופ',manual:'ידני',bos:'שבר מבנה'}; const DEV={'early-exit':'יציאה מוקדמת','entry-B':'כניסה ב-B','too-deep':'עמוק מדי',chase:'מרדף','under-low':'מתחת לשפל','entry-C':'כניסה ב-C','entry-D':'כניסה ב-D','entry-E':'כניסה ב-E','entry--':'מחוץ לאזור'};
+const TF={d:'יומי',w:'שבועי'};
+const G={A:{t:'כניסה מאושרת',act:'המחיר באזור הקנייה, יש אישור, היחס 3 ומעלה והמבנה השבועי עולה. לפי השיטה זו נקודת הכניסה.'},B:{t:'באזור הקנייה · חסר תנאי',act:'המחיר באזור הקנייה, אבל עדיין חסר:'},C:{t:'אזור צבירה מוסדי',act:'המחיר באזור המוסדי, מעל ה-Smart Money Zone. לעסקה ממתינים ל-SMZ.'},D:{t:'מתקרבת לאזור',act:'המחיר קרוב לאזור ועדיין לא נכנס אליו.'},E:{t:'יצאה מהאזור',act:'המחיר נגע באזור וכבר עלה מעליו. כניסה חדשה רק בחזרה לאזור.'},'-':{t:'מעל האזור',act:'המחיר רחוק מעל האזורים. ממתינים לתיקון.'}};
+const WHY={conf:'אישור: BX Trender עדיין יורד וה-Stochastic RSI השבועי לא במכירת יתר',rr:'יחס סיכוי/סיכון נמוך מ-3',htf:'המבנה השבועי אינו עולה',under:'המחיר סגר פעם אחת מתחת לשפל הטווח. סגירה נוספת שוברת את המבנה',deep:'עמוק מדי: המחיר תיקן יותר מ-90% מהרגל'};
+const STT={smz:'ב-Smart Money Zone',deep:'דיסקאונט עמוק, מתחת ל-SMZ',under:'מתחת לשפל הטווח',inst:'באזור המוסדי',near:'קרוב לאזור',bounce:'יצא מהאזור',premium:'מעל האזורים'};
+const lv=a=>{ const c=SCAN.cfg||{inst:0.618,smzTop:0.786,smzBot:0.826,ext1:1.272,ext2:1.618}, R=a.hi-a.lo, r=x=>a.hi-R*x; return {inst:r(c.inst),smzTop:r(c.smzTop),smzBot:r(c.smzBot),t1:a.hi,t2:a.lo+R*c.ext1,t3:a.lo+R*c.ext2}; };
+const bxTxt=b=>!b?'':b[2]==='flip'?'התהפך לירוק':b[2]==='hl'?'שפל עולה':b[2]==='up'?'ירוק ועולה':b[1]?'עולה':'יורד';
+const soTxt=v=>{ const c=SCAN.cfg||{}; return v==null?'':v<(c.extreme||10)?'מכירת יתר קיצונית':v<(c.oversold||20)?'מכירת יתר':''; };
+function planPanel(r,tf){
+  const a=r[tf]; if(!a) return '<div class="empty">אין טווח תקף במסגרת הזמן הזו.</div>';
+  const Z=lv(a), p=markOf(r.s), T1=a.t1!=null?a.t1:Z.t1, deepT=a.t1!=null&&Math.abs(a.t1-Z.t1)>1e-9, other=tf==='d'?r.w:r.d, g=G[a.g]||G['-'];
+  const why=(a.why||[]).map(w=>WHY[w]||w);
+  return `<div class="plan"><div class="seg" style="margin-bottom:8px"><button type="button" data-ptf="d" data-sym="${esc(r.s)}" aria-pressed="${tf==='d'}">יומי</button><button type="button" data-ptf="w" data-sym="${esc(r.s)}" aria-pressed="${tf==='w'}">שבועי</button></div>
+    <div class="note ${a.g==='A'?'':''}"><b>${g.t}.</b> ${g.act}${why.length?' <ul style="margin:4px 0 0">'+why.map(w=>`<li>${esc(w)}</li>`).join('')+'</ul>':''}<div class="muted small">במצב הזה מאז ${heDate(a.since)}</div></div>
+    <dl style="margin-top:10px">
+      <dt>מחיר עכשיו</dt><dd class="num">${fmt(p)} ${liveP(r.s)!=null?'<span class="up small">● חי</span>':'<span class="muted small">סגירה אחרונה</span>'}</dd>
+      <dt>מיקום</dt><dd>${STT[a.st]||a.st} <span class="muted small">תיקון של <span class="num">${Math.round(a.pos*100)}%</span> מהשיא</span></dd>
+      <dt>טווח</dt><dd class="num">${fmt(a.lo)} ← ${fmt(a.hi)} <span class="muted small">(${heDate(a.lt)} ← ${heDate(a.ht)})${a.fl!=null?' · פתיל עד '+fmt(a.fl):''}</span></dd>
+      <dt>Smart Money Zone</dt><dd class="num">${fmt(Z.smzBot)}–${fmt(Z.smzTop)} <span class="muted small">אזור הקנייה</span></dd>
+      <dt>אזור מוסדי</dt><dd class="num">${fmt(Z.smzTop)}–${fmt(Z.inst)} <span class="muted small">צבירה ראשונית</span></dd>
+      <dt>BX Trender</dt><dd>${bxTxt(a.bx)} <span class="muted small num">(${a.bx?a.bx[0]:'–'})</span></dd>
+      <dt>Stoch RSI שבועי</dt><dd><span class="num">${r.so==null?'–':Math.round(r.so)}</span> <span class="muted small">${soTxt(r.so)}</span></dd>
+      <dt>מבנה שבועי</dt><dd>${r.hf?'עולה':'<span class="dn">לא עולה</span>'}</dd>
+      <dt>סטופ מבני</dt><dd class="num">${fmt(a.ss)} <span class="muted small">סגירה מתחת לשפל הטווח · ${p?pct((a.ss/p-1)*100,1):''} מכאן</span></dd>
+      ${a.sl!=null?`<dt>סטופ צמוד</dt><dd class="num">${fmt(a.sl)} <span class="muted small">סגירה מתחת ל-SMZ · אגרסיבי</span></dd>`:''}
+      <dt>יעד 1</dt><dd class="num">${fmt(T1)} <span class="muted small">${deepT?'תחתית ה-SMZ':'שיא הטווח'} · ${p?pct((T1/p-1)*100,0):''}</span></dd>
+      <dt>יעד 2 · יעד 3</dt><dd class="num">${deepT?fmt(Z.t1)+' · '+fmt(Z.t2):fmt(Z.t2)+' · '+fmt(Z.t3)} <span class="muted small">${deepT?'שיא הטווח · הרחבה 1.272':'הרחבות 1.272 / 1.618'}</span></dd>
+      <dt>סיכוי/סיכון</dt><dd class="num">${a.rr==null?'–':a.rr.toFixed(1)}${a.far?' <span class="dn small">⚠ יחס מופרז</span>':''} <span class="muted small">ליעד 1 מול הסטופ המבני</span></dd>
+      ${r.vp&&r.vp.sh?`<dt>מדף נפח</dt><dd class="num">${fmt(r.vp.sh)} <span class="muted small">הנפח הכבד הראשון מתחת למחיר</span></dd>`:''}
+      ${a.pb?`<dt>ביקור קודם ב-SMZ</dt><dd class="num">${heDate(a.pb[0])} <span class="muted small">ואחריו עלייה של ${a.pb[1]}%</span></dd>`:''}
+      <dt>${tf==='d'?'שבועי':'יומי'}</dt><dd>${other?`${(G[other.g]||G['-']).t} <span class="muted small num">SMZ ${fmt(lv(other).smzBot)}–${fmt(lv(other).smzTop)}</span>`:'<span class="muted">אין טווח תקף</span>'}</dd>
+    </dl>
+    <div class="bar" style="margin-top:10px"><a href="../#${encodeURIComponent(r.s)}" target="_blank" rel="noopener" class="small">גרף ופירוט מלא בסורק ↗</a><a href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(r.s.replace('.','-'))}" target="_blank" rel="noopener" class="small">TradingView ↗</a></div></div>`;
+} const REASON={t1:'יעד 1',t2:'יעד 2',t3:'יעד 3',stop:'סטופ',manual:'ידני',bos:'שבר מבנה'}; const DEV={'early-exit':'יציאה מוקדמת','entry-B':'כניסה ב-B','too-deep':'עמוק מדי',chase:'מרדף','under-low':'מתחת לשפל','entry-C':'כניסה ב-C','entry-D':'כניסה ב-D','entry-E':'כניסה ב-E','entry--':'מחוץ לאזור'};
 
 /* ---------- storage: local (this browser) or Supabase (shared) ---------- */
 const local={
@@ -175,7 +208,7 @@ function signalsTable(){
   const held=new Set(myTrades().filter(t=>t.state==='open').map(t=>t.symbol));
   const cell=(r,tf)=>{ const a=r[tf]; if(!a) return '<td colspan="3" class="muted">–</td>'; const p=markOf(r.s); const can=(a.g==='A'||(S.mode==='free')||(S.allowB&&a.g==='B')); return `<td><span class="badge ${a.g==='A'?'A':a.g==='B'?'B':'manual'}">${a.g==='A'?'כניסה מאושרת':a.g==='B'?'חסר תנאי':a.g}</span> <span class="muted small">${a.sc}</span></td><td class="v">${fmt(a.ss)}</td><td>${can&&!held.has(r.s)?`<button type="button" class="btn sm pri" data-buy="${r.s}" data-tf="${tf}">קנה</button>`:held.has(r.s)?'<span class="muted small">בתיק</span>':''}</td>`; };
   if(!rows.length) return '<div class="empty">אין איתותים מתאימים כרגע.</div>';
-  return `<table><tr><th>מניה</th><th class="v">מחיר</th><th>יומי</th><th class="v">סטופ</th><th></th><th>שבועי</th><th class="v">סטופ</th><th></th></tr>`+rows.map(r=>`<tr><td><b class="num">${esc(r.s)}</b> <span class="muted small">${esc(r.n)}</span></td><td class="v">${liveP(r.s)!=null?'<span class="up">●</span> ':''}${fmt(markOf(r.s))}</td>${cell(r,'d')}${cell(r,'w')}</tr>`).join('')+'</table>';
+  return `<table><tr><th>מניה</th><th class="v">מחיר</th><th>יומי</th><th class="v">סטופ</th><th></th><th>שבועי</th><th class="v">סטופ</th><th></th></tr>`+rows.map(r=>`<tr class="sig" data-row="${esc(r.s)}" title="לחץ לתוכנית לפי השיטה"><td><b class="num">${esc(r.s)}</b> <span class="muted small">${esc(r.n)}</span></td><td class="v">${liveP(r.s)!=null?'<span class="up">●</span> ':''}${fmt(markOf(r.s))}</td>${cell(r,'d')}${cell(r,'w')}</tr>${st.openSym===r.s?`<tr class="planrow"><td colspan="8">${planPanel(r,st.openTf||(r.d&&r.d.g==='A'?'d':r.w&&r.w.g==='A'?'w':r.d?'d':'w'))}</td></tr>`:''}`).join('')+'</table>';
 }
 function home(){
   const open=st.trades.filter(t=>t.user_id===st.user.id&&t.state==='open');
@@ -255,6 +288,8 @@ function wire(){
     const tab=e.target.closest('[data-tab]'); if(tab){ st.tab=tab.dataset.tab; LS.set('smztrade.tab',st.tab); render(); return; }
     const per=e.target.closest('[data-per]'); if(per){ st.per=per.dataset.per; LS.set('smztrade.per',st.per); render(); return; }
     const buy=e.target.closest('[data-buy]'); if(buy){ buyModal(buy.dataset.buy,buy.dataset.tf); return; }
+    const ptf=e.target.closest('[data-ptf]'); if(ptf){ st.openTf=ptf.dataset.ptf; render(); return; }
+    const sig=e.target.closest('tr.sig'); if(sig&&!e.target.closest('button,a')){ st.openSym=st.openSym===sig.dataset.row?null:sig.dataset.row; st.openTf=null; render(); return; }
     const sell=e.target.closest('[data-sell]'); if(sell){ sellModal(sell.dataset.sell); return; }
     const stp=e.target.closest('[data-stop]'); if(stp){ stopModal(stp.dataset.stop); return; }
     if(e.target.id==='mbg') modal('');
