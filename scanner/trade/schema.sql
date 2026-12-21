@@ -59,20 +59,20 @@ create table if not exists feed (
 create index if not exists feed_league on feed(league_id, created_at desc);
 
 -- a new user gets a profile row
-create or replace function handle_new_user() returns trigger language plpgsql security definer as $$
-begin insert into profiles (id, name) values (new.id, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1))) on conflict do nothing; return new; end $$;
+create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path = public as $$
+begin insert into public.profiles (id, name) values (new.id, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1))) on conflict do nothing; return new; end $$;
 drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users for each row execute procedure handle_new_user();
+create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
 
 -- join a league by invite code (creates the account with the league's capital)
-create or replace function join_league(code text) returns uuid language plpgsql security definer as $$
+create or replace function public.join_league(code text) returns uuid language plpgsql security definer set search_path = public as $$
 declare l leagues; begin
   select * into l from leagues where invite_code = code; if l.id is null then raise exception 'invalid code'; end if;
   insert into memberships (league_id, user_id, cash, start_cash) values (l.id, auth.uid(), (l.settings->>'capital')::numeric, (l.settings->>'capital')::numeric) on conflict do nothing;
   insert into feed (league_id, user_id, kind, text) values (l.id, auth.uid(), 'join', 'הצטרף לליגה');
   return l.id; end $$;
 
-create or replace function is_member(l uuid) returns boolean language sql stable security definer as $$
+create or replace function public.is_member(l uuid) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from memberships where league_id = l and user_id = auth.uid()) $$;
 
 alter table profiles enable row level security;
@@ -84,6 +84,7 @@ alter table feed enable row level security;
 
 drop policy if exists p_profiles_read on profiles; create policy p_profiles_read on profiles for select using (true);
 drop policy if exists p_profiles_write on profiles; create policy p_profiles_write on profiles for update using (id = auth.uid());
+drop policy if exists p_profiles_insert on profiles; create policy p_profiles_insert on profiles for insert with check (id = auth.uid());
 
 drop policy if exists p_leagues_read on leagues; create policy p_leagues_read on leagues for select using (is_member(id) or owner = auth.uid());
 drop policy if exists p_leagues_insert on leagues; create policy p_leagues_insert on leagues for insert with check (owner = auth.uid());
