@@ -55,7 +55,8 @@ async function pool(items, n, fn, gap) { const q = items.slice(); await Promise.
 // full pass: one request per ticker, brings the day's range
 async function fullPass(syms, Q) {
   let ok = 0;
-  await pool(syms, 6, async s => { try { const m = await chartMeta(s); Q[s] = [px(m.regularMarketPrice), m.regularMarketTime || null, px(m.regularMarketDayLow), px(m.regularMarketDayHigh)]; ok++; } catch (e) { } }, 60);
+  await pool(syms, 6, async s => { try { const m = await chartMeta(s); const old = Q[s]; const keep = old && old[1] > (m.regularMarketTime || 0);
+    Q[s] = keep ? [old[0], old[1], px(m.regularMarketDayLow), px(m.regularMarketDayHigh)] : [px(m.regularMarketPrice), m.regularMarketTime || null, px(m.regularMarketDayLow), px(m.regularMarketDayHigh)]; ok++; } catch (e) { } }, 60);
   return ok;
 }
 // quick pass: 20 tickers per request, price and time only; the range is widened by what we see
@@ -64,10 +65,13 @@ async function quickPass(syms, Q) {
   let ok = 0;
   await pool(chunks, 4, async ch => {
     try {
-      const j = await yahoo(`/v8/finance/spark?symbols=${ch.map(s => encodeURIComponent(ysym(s))).join(',')}&range=1d&interval=1d`);
+      const j = await yahoo(`/v8/finance/spark?symbols=${ch.map(s => encodeURIComponent(ysym(s))).join(',')}&range=1d&interval=5m&includePrePost=true`);
       for (const s of ch) {
-        const v = j[ysym(s)]; const p = v && v.close && px(v.close[v.close.length - 1]); const t = v && v.timestamp && v.timestamp[v.timestamp.length - 1];
+        const v = j[ysym(s)]; if (!v || !v.close || !v.timestamp) continue;
+        let i = v.close.length - 1; while (i >= 0 && v.close[i] == null) i--; if (i < 0) continue;   // the newest bar with a price
+        const p = px(v.close[i]), t = v.timestamp[i];
         if (p == null || !t) continue;
+        if (Q[s] && Q[s][1] > t) continue;   // never go backwards
         const old = Q[s]; const sameDay = old && old[1] && Math.abs(t - old[1]) < 20 * 3600;
         Q[s] = [p, t, sameDay && old[2] != null ? Math.min(old[2], p) : p, sameDay && old[3] != null ? Math.max(old[3], p) : p]; ok++;
       }
@@ -91,11 +95,12 @@ async function main() {
   const syms = scan.rows.map(r => r.s); const force = !!opt('force'); const loop = !!opt('loop');
   const hot = scan.rows.filter(isHot).map(r => r.s), cold = scan.rows.filter(r => !isHot(r)).map(r => r.s);
   const core = scan.rows.filter(isCore).map(r => r.s), hotRest = scan.rows.filter(r => isHot(r) && !isCore(r)).map(r => r.s);
-  const probe = await chartMeta('SPY'); const reg = probe.currentTradingPeriod && probe.currentTradingPeriod.regular;
+  const probe = await chartMeta('SPY'); const ctp = probe.currentTradingPeriod || {}; const reg = ctp.regular, pre = ctp.pre || { start: reg && reg.start - 5.5 * 3600, end: reg && reg.start }, post = ctp.post || { start: reg && reg.end, end: reg && reg.end + 4 * 3600 };
   if (!reg) throw new Error('no trading hours from Yahoo');
   const isOpen = () => now() >= reg.start && now() < reg.end;
+  const session = () => now() >= reg.start && now() < reg.end ? 'reg' : now() >= pre.start && now() < reg.start ? 'pre' : now() >= reg.end && now() < post.end ? 'post' : 'closed';
   const Q = {};
-  const payload = extra => JSON.stringify(Object.assign({ t: Math.round(now()), open: isOpen(), scanAsOf: scan.asOf, q: Q }, extra));
+  const payload = extra => JSON.stringify(Object.assign({ t: Math.round(now()), open: isOpen(), session: session(), scanAsOf: scan.asOf, q: Q }, extra));
 
   if (!loop) {
     if (!force && !(now() >= reg.start && now() < reg.end + 20 * 60)) { console.log('market closed – nothing to do'); return; }
@@ -105,7 +110,7 @@ async function main() {
   }
 
   /* ----- loop ----- */
-  const T0 = now(); const inWindow = now() >= reg.start - 40 * 60 && now() < reg.end + 6 * 60;
+  const T0 = now(); const inWindow = now() >= pre.start - 5 * 60 && now() < post.end;   // pre-market through after-hours
   if (!inWindow && !force) { console.log('market closed – nothing to do'); return; }
   // is another run already feeding the branch?
   let remote = await remoteQuotes();
@@ -116,7 +121,7 @@ async function main() {
     while (now() < until) { await sleep(20000); remote = await remoteQuotes(); if (!remote || now() - remote.t >= FRESH) break; }
     if (remote && now() - remote.t < FRESH) { console.log('the other run is still publishing – leaving'); return; }
   }
-  if (inWindow && now() < reg.start) { console.log(`waiting ${Math.round(reg.start - now())}s for the open`); await sleep((reg.start - now() + 5) * 1000); }
+  if (inWindow && now() < pre.start) { console.log(`waiting ${Math.round(pre.start - now())}s for the pre-market`); await sleep((pre.start - now() + 5) * 1000); }
 
   const dir = path.resolve(String(opt('dir', 'out'))); fs.mkdirSync(dir, { recursive: true });
   git(dir, ['init', '-q', '-b', 'live']); git(dir, ['config', 'user.name', 'smz-quotes']); git(dir, ['config', 'user.email', 'actions@users.noreply.github.com']);
@@ -145,11 +150,11 @@ async function main() {
       }
     } else console.log(`round ${n}: only ${ok}/${asked} prices, skipped`);
     n++;
-    if (n === 1 || n % 30 === 0) console.log(`round ${n} · ${ok}/${asked} prices (${hot.length} hot, ${cold.length} cold) · ${pushed} published · market ${isOpen() ? 'open' : 'closed'}`);
+    if (n === 1 || n % 30 === 0) console.log(`round ${n} · ${ok}/${asked} prices (${hot.length} hot, ${cold.length} cold) · ${pushed} published · session ${session()}`);
     if (!inWindow && n >= 2) break;                                  // forced run outside market hours: a couple of rounds
-    if (inWindow && now() >= reg.end + 5 * 60) break;                // closing prices are in
+    if (inWindow && now() >= post.end + 2 * 60) break;               // after-hours over
     if (now() - T0 > MAX_RUN) { console.log('time limit – the next scheduled run takes over'); break; }
-    await sleep((t0 + STEP - now()) * 1000);
+    await sleep((t0 + (isOpen() ? STEP : STEP * 3) - now()) * 1000);   // every 3 minutes in pre-market and after-hours
   }
   console.log(`done · ${n} rounds · ${pushed} published`);
 }

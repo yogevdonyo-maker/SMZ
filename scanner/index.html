@@ -270,7 +270,8 @@ const LIVE={q:{},t:0,open:false,ok:false,sock:null,subs:[],hb:null,wsOn:false,re
 const nyDay=t=>new Date(t*1000).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
 const clock=t=>new Date(t*1000).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
 // a quote counts as live only when it is newer than the close the scan was built on
-function liveOf(r){ const q=LIVE.q[r.s]; return q&&q.p!=null&&q.t&&nyDay(q.t)>SCAN.asOf?q:null; }
+const newer=t=>nyDay(t)>SCAN.asOf||(nyDay(t)===SCAN.asOf&&LIVE.session==='post');   // after-hours prices of the scan day count too
+function liveOf(r){ const q=LIVE.q[r.s]; return q&&q.p!=null&&q.t&&newer(q.t)?q:null; }
 function cur(r){ const q=liveOf(r); return q?{p:q.p,ch:(q.p/r.p-1)*100,q}:{p:r.p,ch:r.ch,q:null}; }
 function region(a,p){ const Z=lv(a); return p<a.lo?'broken':p<Z.smzBot?'deep':p<=Z.smzTop?'smz':p<=Z.inst?'inst':'above'; }
 const NOW={inst:['עכשיו באזור המוסדי','a'],smz:['עכשיו ב-SMZ','z'],deep:['עכשיו בדיסקאונט עמוק','z'],broken:['עכשיו מתחת לשפל הטווח','b'],above:['עכשיו מעל האזורים','a']};
@@ -486,7 +487,8 @@ function liveStatus(){
   if(!LIVE.ok){ el.className='live'; el.innerHTML='<i class="ld"></i>אין כרגע מחירים חיים'; return; }
   if(!n){ el.className='live'; el.innerHTML='<i class="ld"></i>השוק סגור · מוצגים מחירי הסגירה'; return; }
   const ws=LIVE.wsOn&&LIVE.subs.length?` · זרם רציף ל-${LIVE.subs.length} מניות`:'';
-  el.className='live'+(LIVE.open?' on':''); el.innerHTML=`<i class="ld"></i>${LIVE.open?'מחירים חיים':'השוק נסגר · מחירי היום'} · עודכן ${clock(LIVE.t)}${ws}`;
+  const SES={pre:'פרה-מרקט · מחירים חיים',post:'אפטר-מרקט · מחירים חיים'}[LIVE.session];
+  el.className='live'+(LIVE.open||SES?' on':''); el.innerHTML=`<i class="ld"></i>${LIVE.open?'מחירים חיים':SES||'השוק נסגר · מחירי היום'} · עודכן ${clock(LIVE.t)}${ws}`;
 }
 /* quotes.json is republished every minute. It is read through the GitHub API, which serves the newest copy but allows
    60 anonymous reads an hour per network, so the pace adapts to what is left of that allowance (one open tab: every 65 s).
@@ -505,7 +507,7 @@ async function pollQuotes(){
   if(!j){ try{ const r=await fetch(`https://raw.githubusercontent.com/${REPO}/live/quotes.json`,{cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){} }
   schedulePoll(wait);
   if(j&&j.q){
-    LIVE.ok=true; if(j.t>=LIVE.t){ LIVE.t=j.t; LIVE.open=!!j.open; }
+    LIVE.ok=true; if(j.t>=LIVE.t){ LIVE.t=j.t; LIVE.open=!!j.open; LIVE.session=j.session||(j.open?'reg':'closed'); }
     // never let an older copy (the lagging fallback) overwrite a newer price
     for(const s in j.q){ const v=j.q[s], old=LIVE.q[s]; if(old&&old.t>=v[1]){ if(old.ws&&j.t>=LIVE.t){ old.lo=v[2]; old.hi=v[3]; } continue; } LIVE.q[s]={p:v[0],t:v[1],lo:v[2],hi:v[3]}; }
     // a newer daily scan was published: load it

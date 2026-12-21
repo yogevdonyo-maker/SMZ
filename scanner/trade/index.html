@@ -149,7 +149,7 @@ const DB=CFG.supabaseUrl&&CFG.anonKey?remote:local;
 const st={tab:LS.get('smztrade.tab','home'),league:LS.get('smztrade.league',null),user:null,leagues:[],members:[],trades:[],snaps:[],feed:[],q:'',per:LS.get('smztrade.per','mtd'),tfFilter:'all'};
 let SCAN=null, SERIES={}, CAL=null; const LIVE={q:{},t:0,open:false,ok:false};
 const nyDay=t=>new Date(t*1000).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
-const liveP=s=>{ const q=LIVE.q[s]; return q&&q.p!=null&&SCAN&&nyDay(q.t)>SCAN.asOf?q.p:null; };
+const liveP=s=>{ const q=LIVE.q[s]; return q&&q.p!=null&&SCAN&&(nyDay(q.t)>SCAN.asOf||(nyDay(q.t)===SCAN.asOf&&LIVE.session==='post'))?q.p:null; };
 const markOf=s=>{ const p=liveP(s); if(p!=null) return p; const r=SCAN&&SCAN.rows.find(x=>x.s===s); return r?r.p:null; };
 const marks=()=>{ const m={}; for(const t of st.trades) m[t.symbol]=markOf(t.symbol); return m; };
 const league=()=>st.leagues.find(l=>l.id===st.league);
@@ -165,9 +165,9 @@ async function pollQuotes(){
   let j=null; try{ const r=await fetch(`https://api.github.com/repos/${REPO}/contents/quotes.json?ref=live`,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){}
   if(!j){ try{ const r=await fetch(`https://raw.githubusercontent.com/${REPO}/live/quotes.json`,{cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){} }
   setTimeout(()=>{ if(!document.hidden) pollQuotes(); else setTimeout(pollQuotes,65000); },65000);
-  if(j&&j.q){ LIVE.ok=true; if(j.t>=LIVE.t){ LIVE.t=j.t; LIVE.open=!!j.open; } for(const s in j.q){ const v=j.q[s], old=LIVE.q[s]; if(old&&old.t>=v[1]) continue; LIVE.q[s]={p:v[0],t:v[1],lo:v[2],hi:v[3]}; } liveStatus(); if(st.tab==='home'||st.tab==='league') render(); }
+  if(j&&j.q){ LIVE.ok=true; if(j.t>=LIVE.t){ LIVE.t=j.t; LIVE.open=!!j.open; LIVE.session=j.session||(j.open?'reg':'closed'); } for(const s in j.q){ const v=j.q[s], old=LIVE.q[s]; if(old&&old.t>=v[1]) continue; LIVE.q[s]={p:v[0],t:v[1],lo:v[2],hi:v[3]}; } liveStatus(); if(st.tab==='home'||st.tab==='league') render(); }
 }
-function liveStatus(){ const el=$('#live'); const n=Object.keys(LIVE.q).filter(liveP).length; if(!LIVE.ok||!n){ el.className='live'; el.textContent=SCAN?'מחירי סגירה · '+heDate(SCAN.asOf):''; return; } el.className='live'+(LIVE.open?' on':''); el.textContent=(LIVE.open?'● מחירים חיים':'● מחירי היום')+' · '+new Date(LIVE.t*1000).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}); }
+function liveStatus(){ const el=$('#live'); const n=Object.keys(LIVE.q).filter(liveP).length; if(!LIVE.ok||!n){ el.className='live'; el.textContent=SCAN?'מחירי סגירה · '+heDate(SCAN.asOf):''; return; } const SES={pre:'● פרה-מרקט',post:'● אפטר-מרקט'}[LIVE.session]; el.className='live'+(LIVE.open||SES?' on':''); el.textContent=(LIVE.open?'● מחירים חיים':SES||'● מחירי היום')+' · '+new Date(LIVE.t*1000).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}); }
 
 /* ---------- settlement in the browser: own open trades against the daily closes (conservative: targets by close) ---------- */
 async function settleMine(){

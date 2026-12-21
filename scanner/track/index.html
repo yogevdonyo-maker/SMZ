@@ -103,12 +103,12 @@ async function pollQuotes(){
     if(r.ok){ j=await r.json(); if(reset&&isFinite(left)) wait=Math.max(65,Math.ceil(toReset/Math.max(1,left-2))); } else if((r.status===403||r.status===429)&&toReset) wait=Math.min(300,Math.max(65,Math.ceil(toReset))); }catch(e){}
   if(!j){ try{ const r=await fetch(`https://raw.githubusercontent.com/${REPO}/live/quotes.json`,{cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){} }
   clearTimeout(pollTimer); pollTimer=setTimeout(()=>{ if(document.hidden){ pollTimer=setTimeout(pollQuotes,65000); return; } pollQuotes(); },wait*1000);
-  if(j&&j.q){ LIVE.ok=true; if(j.t>=LIVE.t){ LIVE.t=j.t; LIVE.open=!!j.open; } for(const s in j.q){ const v=j.q[s], old=LIVE.q[s]; if(old&&old.t>=v[1]) continue; LIVE.q[s]={p:v[0],t:v[1],hi:v[3]}; } applyLive(); }
+  if(j&&j.q){ LIVE.ok=true; if(j.t>=LIVE.t){ LIVE.t=j.t; LIVE.open=!!j.open; LIVE.session=j.session||(j.open?'reg':'closed'); } for(const s in j.q){ const v=j.q[s], old=LIVE.q[s]; if(old&&old.t>=v[1]) continue; LIVE.q[s]={p:v[0],t:v[1],hi:v[3]}; } applyLive(); }
 }
 function applyLive(){
-  let n=0; for(const g of T.signals){ if(g.exit!=='open') continue; const q=LIVE.q[g.s]; if(!q||q.p==null||nyDay(q.t)<=T.asOf) continue;
+  let n=0; for(const g of T.signals){ if(g.exit!=='open') continue; const q=LIVE.q[g.s]; if(!q||q.p==null||!(nyDay(q.t)>T.asOf||(nyDay(q.t)===T.asOf&&LIVE.session==='post'))) continue;
     g.xp=q.p; g.ret=+((q.p/g.entry-1)*100).toFixed(2); g.R=g.entry>g.stop?+((q.p-g.entry)/(g.entry-g.stop)).toFixed(2):null; g.live=true; n++; }
-  if(n){ const el=$('#livenote'); el.hidden=false; el.textContent=`● ${LIVE.open?'מחירים חיים':'מחירי היום'} ל-${n} איתותים פתוחים · עודכן ${new Date(LIVE.t*1000).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}`; el.className='livenote'+(LIVE.open?' on':''); log(); }
+  if(n){ const el=$('#livenote'); el.hidden=false; el.textContent=`● ${LIVE.open?'מחירים חיים':LIVE.session==='pre'?'פרה-מרקט':LIVE.session==='post'?'אפטר-מרקט':'מחירי היום'} ל-${n} איתותים פתוחים · עודכן ${new Date(LIVE.t*1000).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}`; el.className='livenote'+(LIVE.open?' on':''); log(); }
 }
 function stats(list){
   const closed=list.filter(x=>x.exit!=='open'); const n=closed.length;

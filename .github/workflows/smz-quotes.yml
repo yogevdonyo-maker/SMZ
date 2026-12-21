@@ -6,7 +6,8 @@ name: SMZ live prices
 on:
   # GitHub often skips or delays scheduled runs, so the launch is attempted every 10 minutes through the session.
   schedule:
-    - cron: '3,13,23,33,43,53 13-20 * * 1-5'
+    - cron: '3,13,23,33,43,53 8-23 * * 1-5'
+    - cron: '3,13,23,33,43,53 0-1 * * 2-6'
   workflow_dispatch:
 
 permissions:
