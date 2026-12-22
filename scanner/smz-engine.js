@@ -23,9 +23,15 @@
   'use strict';
 
   const CFG = {
-    version: 3,
-    d: { strength: 10, lookback: 520, minLegAtr: 6, minLegPct: 0.12, nearAtr: 1.5, recent: 15, chart: 260, breakCloses: 2, gap: 5 },
-    w: { strength: 6, lookback: 270, minLegAtr: 3, minLegPct: 0.25, nearAtr: 1.5, recent: 8, chart: 200, breakCloses: 2, gap: 2, cycle: 104 },
+    version: 4,
+    // v4 (22.12.2026): the parts of the lab's verified package that keep every DiCarlo reference level (test/run-fixture.js):
+    // a daily range breaks on one close under its low; a weekly leg must be at least 4 ATR. Daily swing strength 20, weekly
+    // breakCloses 1 and weekly minLegAtr 5 scored better in the lab but move the ranges away from his HOOD, ORCL and BE calls.
+    d: { strength: 10, lookback: 520, minLegAtr: 6, minLegPct: 0.12, nearAtr: 1.5, recent: 15, chart: 260, breakCloses: 1, gap: 5 },
+    w: { strength: 6, lookback: 270, minLegAtr: 4, minLegPct: 0.25, nearAtr: 1.5, recent: 8, chart: 200, breakCloses: 2, gap: 2, cycle: 104 },
+    confirm: 'any',                              // confirmation for grade A: 'any' = BX turn or weekly Stoch RSI oversold · 'so' = Stoch RSI required ·
+                                                 // 'so|bx2' = Stoch RSI, or a BX turn on the daily and the weekly together
+    monthly: null,                               // weekly setups need the monthly B-Xtrender: null = not checked · 'green' = above zero · 'up' = green or rising
     inst: 0.618, smzTop: 0.786, smzBot: 0.826,   // retracement levels
     entry1: 0.705, entry2: 0.806,                // resting limits: middle of the institutional zone / of the SMZ
     stopPct: 0.02,                               // a stop level sits 2% under the swing low (or under the SMZ); it is acted on at a close
@@ -119,6 +125,11 @@
 
   /* ---------- bars ---------- */
   // daily -> weekly (weeks start Monday, UTC date of the bar)
+  function monthlyCloses(daily) {
+    const out = []; let key = null;
+    for (const b of daily) { const k = new Date(b.t * 1000).toISOString().slice(0, 7); if (k !== key) { out.push(b.c); key = k; } else out[out.length - 1] = b.c; }
+    return out;
+  }
   function toWeekly(daily) {
     const out = []; let cur = null, key = null;
     for (const b of daily) {
@@ -259,14 +270,20 @@
        E  bounced out of the zones within the last few bars
        -  far above (waiting for a pullback)
      htfOk: for a daily setup, whether the weekly range is valid. Always true for the weekly setup (no monthly data here). */
-  function grade(r, htfOk) {
+  function confirmed(r, other) {
+    const so = r.conf.includes('so'), bx = r.conf.includes('bx');
+    if (CFG.confirm === 'so') return so;
+    if (CFG.confirm === 'so|bx2') return so || (bx && !!other && !!other.bx && (other.bx.trigger === 'hl' || other.bx.trigger === 'flip' || other.bx.trigger === 'up'));
+    return so || bx;
+  }
+  function grade(r, htfOk, other) {
     if (!r) return null; r.why = [];
     if (r.status === 'smz' || r.status === 'deep' || r.status === 'under') {
       if (r.status === 'under') r.why.push('under');
       if (r.status === 'deep' && r.pos > CFG.deepMax) r.why.push('deep');
-      if (!r.conf.length) r.why.push('conf');
+      if (!confirmed(r, other)) r.why.push('conf');
       if (!(r.plan.rr >= CFG.minRR)) r.why.push('rr');
-      if (!htfOk) r.why.push('htf');
+      if (!htfOk) r.why.push(r.tf === 'w' ? 'mbx' : 'htf');
       return r.why.length ? 'B' : 'A';
     }
     if (r.status === 'inst') return 'C';
@@ -297,10 +314,14 @@
     const d = analyze(daily, 'd', { soW }); const w = analyze(weekly, 'w', { soW });
     const vp = volumeProfile(daily);
     const htf = !!w && w.status !== 'under';            // weekly structure still bullish
+    // monthly B-Xtrender (short): DiCarlo's higher timeframe for a weekly setup ("if the Monthly BX keeps holding green")
+    const mb = bxtrender(monthlyCloses(daily)).short; const mv = mb[mb.length - 1], mp = mb[mb.length - 2];
+    const mbx = isFinite(mv) ? (mv > 0 ? 'green' : isFinite(mp) && mv > mp ? 'hl' : 'red') : null;
+    const mOk = !CFG.monthly || mbx == null || (CFG.monthly === 'green' ? mbx === 'green' : mbx !== 'red');
     const n = daily.length - 1; const last = daily[n], prev = daily[n - 1];
-    const out = { price: last.c, chg: prev ? (last.c / prev.c - 1) * 100 : 0, t: last.t, d: null, w: null, weekly, vp, soW: isFinite(soW) ? soW : null, htf };
-    if (d) { d.grade = grade(d, htf); d.score = score(d, w, htf, vp); out.d = d; }
-    if (w) { w.grade = grade(w, true); w.score = score(w, d, true, vp); out.w = w; }
+    const out = { price: last.c, chg: prev ? (last.c / prev.c - 1) * 100 : 0, t: last.t, d: null, w: null, weekly, vp, soW: isFinite(soW) ? soW : null, htf, mbx };
+    if (d) { d.grade = grade(d, htf, w); d.score = score(d, w, htf, vp); out.d = d; }
+    if (w) { w.grade = grade(w, mOk, d); w.score = score(w, d, true, vp); out.w = w; }
     return out;
   }
 
@@ -387,8 +408,10 @@
       for (const tf of ['d', 'w']) {
         const a = r[tf]; const g = a ? a.grade : null;
         if (g === 'A' && prevG[tf] !== 'A' && !open[tf]) {
-          const sig = { s: sym, n: meta.name || sym, tf, date: day(daily[i].t), i, g, sc: a.score, st: a.status, cf: a.conf.slice(), so: r.soW == null ? null : +r.soW.toFixed(0),
-            entry: px(daily[i].c), stop: px(a.plan.stopStruct), t1: px(a.plan.t1), t2: px(a.leg.high), rr: a.plan.rr == null ? null : +a.plan.rr.toFixed(1), lo: px(a.leg.low), hi: px(a.leg.high) };
+          const other = r[tf === 'd' ? 'w' : 'd'];
+          const sig = { s: sym, n: meta.name || sym, tf, date: day(daily[i].t), i, ix: i, g, sc: a.score, st: a.status, cf: a.conf.slice(), so: r.soW == null ? null : +r.soW.toFixed(0),
+            entry: px(daily[i].c), stop: px(a.plan.stopStruct), t1: px(a.plan.t1), t2: px(a.leg.high), rr: a.plan.rr == null ? null : +a.plan.rr.toFixed(1), lo: px(a.leg.low), hi: px(a.leg.high),
+            chg: +r.chg.toFixed(2), risk: +((1 - a.plan.stopStruct / daily[i].c) * 100).toFixed(1), both: other && other.grade === 'A' ? 1 : 0, mbx: r.mbx, tc: a.touches };
           signals.push(sig); open[tf] = sig;
         }
         prevG[tf] = g;
