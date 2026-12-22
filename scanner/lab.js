@@ -67,8 +67,10 @@ async function main() {
     const withSpy = L => { const st = SMZ.stats(L); const c = L.filter(g => g.exit !== 'open' && g.spy != null); st.alpha = c.length ? +(c.reduce((p, g) => p + g.ret - g.spy, 0) / c.length).toFixed(2) : null; return st; };
     const by = (L, key) => { const m = {}; for (const g of L) (m[key(g)] = m[key(g)] || []).push(g); const o = {}; for (const k of Object.keys(m).sort()) o[k] = withSpy(m[k]); return o; };
     const V = { overrides: over0, ms: Date.now() - t0, all: {}, ytd: {}, status: {}, score: {}, plans: {} };
-    const planStats = L => { const o = { hold: null }; const c = L.filter(g => g.exit !== 'open' && g.R != null); o.hold = c.length ? { n: c.length, avgR: +(c.reduce((p, g) => p + g.R, 0) / c.length).toFixed(3) } : null;
-      for (const pn of Object.keys(PLANS)) { const v = L.map(g => g.plans && g.plans[pn]).filter(x => x != null); o[pn] = v.length ? { n: v.length, avgR: +(v.reduce((p, x) => p + x, 0) / v.length).toFixed(3), win: +(v.filter(x => x > 0).length / v.length * 100).toFixed(1) } : null; } return o; };
+    // compared on the same signals: closed under "hold" AND finished under every plan (a still-running remainder would bias the plans down)
+    const planStats = L => { const c = L.filter(g => g.exit !== 'open' && g.R != null && g.plans && Object.keys(PLANS).every(pn => g.plans[pn] != null));
+      const m = a => a.length ? { n: a.length, avgR: +(a.reduce((p, x) => p + x, 0) / a.length).toFixed(3), win: +(a.filter(x => x > 0).length / a.length * 100).toFixed(1) } : null;
+      const o = { hold: m(c.map(g => g.R)) }; for (const pn of Object.keys(PLANS)) o[pn] = m(c.map(g => g.plans[pn])); return o; };
     for (const tf of ['d', 'w']) {
       const L = sigs.filter(g => g.tf === tf), Y = L.filter(g => g.date >= year + '-01-01');
       V.all[tf] = withSpy(L); V.ytd[tf] = withSpy(Y);
