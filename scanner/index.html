@@ -168,6 +168,8 @@ details.how li{ margin-bottom:5px; }
 .tag.new{ background:var(--up-bg); color:var(--up); font-weight:600; } .stc{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:2px; } .since{ color:var(--dim); font-size:11px; white-space:nowrap; } .since.new{ color:var(--up); }
 .buylink{ font-weight:600; }
 .gl{ font-weight:700; letter-spacing:.02em; }
+.flags{ display:flex; flex-wrap:wrap; gap:3px; margin-top:3px; } .flag{ font-size:10.5px; line-height:1.5; padding:0 6px; border-radius:8px; background:var(--panel); color:var(--muted); white-space:nowrap; } .flag.good{ background:var(--up-bg); color:var(--up); } .flag.warn{ background:var(--amber-bg); color:var(--amber); } .flag.bad{ background:var(--down-bg); color:var(--down); font-weight:600; }
+.mkt{ font-size:12px; color:var(--muted); } .mkt .dnc{ color:var(--down); }
 </style>
 </head>
 <body>
@@ -176,6 +178,7 @@ details.how li{ margin-bottom:5px; }
     <h1>סורק Smart Money Zones</h1>
     <span class="sub" id="sub">טוען נתונים…</span>
     <span class="live" id="live" hidden></span>
+    <span class="mkt" id="mkt" hidden></span>
     <a class="tracklink" href="track/" title="כל האיתותים שהסורק נתן בעבר, משוחזרים ומסולקים לפי כללי השיטה">📈 מעקב ביצועים</a>
     <a class="tracklink" href="insights/" title="סוכן AI שמנתח את התוצאות, עוקב אחרי דיקרלו ב-X ומציע שיפורים">🧠 תובנות AI</a>
     <a class="tracklink" href="trade/" title="מסחר וירטואלי לפי השיטה, עם ליגות וטבלת דירוג">💼 מסחר</a>
@@ -282,6 +285,22 @@ function priceHTML(r){ const c=cur(r); return `<b>${c.q?'<i class="lv"></i>':''}
 const posPct=(a,p)=>Math.max(0,Math.min(100,(p-a.lo)/(a.hi-a.lo)*100));
 /* return since the grade began: from the close of the first day of the grade (a.sp) to the live price, or the last close */
 function sinceRet(r,a){ if(a.sp==null||!a.since) return null; const c=cur(r); return {pct:(c.p/a.sp-1)*100,live:!!c.q,from:a.sp}; }
+/* labels from the AI insights (22.12.2026): measured in the track record, shown as information, they do not change the grade */
+function flagsHTML(r,a,tf){
+  if(!a) return ''; const out=[]; const p=cur(r).p; const inZone=a.g==='A'||a.g==='B';
+  if(inZone&&a.ss!=null&&p){ const risk=(1-a.ss/p)*100; out.push(`<span class="flag ${risk>50?'bad':risk>25?'warn':risk<=8?'good':''}" title="המרחק מהמחיר לסטופ המבני. 2026: עד 8% – הכניסות הטובות ביותר; 20%+ בשבועי – 3 הצלחות מ-27; מעל 50% – רגל של שנים, לא מחזור">סיכון ${risk.toFixed(0)}%${risk>50?' ⚠':''}</span>`); }
+  const o=r[tf==='d'?'w':'d']; if(a.g==='A'&&o&&o.g==='A'&&tf==='d') out.push(`<span class="flag good" title="כניסה יומית שבאותו זמן גם השבועי בכניסה מאושרת. היסטורית: R 0.55 מול 0.21 לכניסה יומית רגילה, בכל אחת מארבע השנים">יומי = שבועי</span>`);
+  if(a.g==='A'&&a.since===SCAN.asOf&&r.ch>=2&&(a.cf||[]).length<2) out.push(`<span class="flag warn" title="נכנסה לאזור/אושרה ביום של +2% ומעלה עם אישור בודד. בשנה האחרונה: 27% הצלחה, R −0.51">יום קפיצה ${pct(r.ch,1)}</span>`);
+  if(inZone&&(a.cf||[]).length===1&&a.cf[0]==='bx') out.push(`<span class="flag warn" title="האישור היחיד הוא BX Trender. היסטורית: אף אחד מ-97 איתותים יומיים כאלה לא הגיע ליעד; R −0.19 (2026: −0.51)">BX בלבד</span>`);
+  if(inZone&&a.tc>=2) out.push(`<span class="flag" title="המחיר נוגע באזור של אותו טווח בפעם ה-${a.tc}">נגיעה ${a.tc}</span>`);
+  const T1=a.t1!=null?a.t1:a.hi; if(inZone&&p&&T1/p-1>0.5) out.push(`<span class="flag warn" title="היעד יותר מ-50% מעל המחיר. 2026: יומי R −0.12, שבועי 12.8% הצלחה">יעד ${pct((T1/p-1)*100,0)}</span>`);
+  return out.length?`<span class="flags">${out.join('')}</span>`:'';
+}
+function mktHTML(){
+  const one=s=>{ const r=SCAN.rows.find(x=>x.s===s); if(!r||!r.d) return ''; const p=cur(r).p, hi=r.d.hi, bx=r.d.bx; const dd=hi?(p/hi-1)*100:null; const st=!bx?'':bx[0]>0?(bx[2]==='flip'?'BX יומי התהפך לירוק':'BX יומי ירוק'):(bx[1]?'BX יומי אדום, עולה':'BX יומי אדום');
+    return `<b class="num">${s}</b> <span class="num ${dd!=null&&dd<-5?'dnc':''}">${dd==null?'':pct(dd,1)+' מהשיא'}</span> · ${st}`; };
+  const a=one('SPY'), b=one('QQQ'); return a||b?`<span title="מצב המדד – לידיעה בלבד, לא תנאי. היסטורית כניסות כשהמדד בתיקון (מתחת לממוצע 20 שבועות) היו דווקא הטובות ביותר: R 0.69 מול 0.12">${[a,b].filter(Boolean).join(' &nbsp;|&nbsp; ')}</span>`:'';
+}
 function sinceHTML(r,a){ const g=a.g; if(!a.since) return ''; if(a.since===SCAN.asOf) return `<small class="since new">מהסגירה האחרונה</small>`; const sr=sinceRet(r,a); return `<small class="since">מאז ${heDate(a.since)}${sr?` · <span class="num ${g==='A'?(sr.pct>=0?'upc':'dnc'):''}">${pct(sr.pct,1)}</span>`:''}</small>`; }
 function entryLine(r,a){ const sr=sinceRet(r,a); if(!sr) return ''; const Z=lv(a), T1=a.t1||Z.t1; const toT=(T1/sr.from-1)*100, toS=(a.ss/sr.from-1)*100; return `<span class="num ${sr.pct>=0?'upc':'dnc'}" style="font-weight:600">${pct(sr.pct,2)}</span> <small>${a.g==='A'?'ממחיר הכניסה':'מהסגירה שבה המצב התחיל'} <span class="num">${fmt(sr.from)}</span> בסגירת ${heDate(a.since)}${sr.live?' · מתעדכן בזמן אמת':' · לפי הסגירה האחרונה'} · ליעד 1 <span class="num">${pct(toT,0)}</span> · לסטופ <span class="num">${pct(toS,0)}</span></small>`; }
 /* distance from the price now (live, else the last close) to the stops and target 1 */
@@ -324,6 +343,7 @@ function searchMiss(){
 }
 function render(){
   if(!SCAN) return;
+  { const mk=$('#mkt'); if(mk){ const h=mktHTML(); mk.hidden=!h; mk.innerHTML=h; } }
   for(const b of document.querySelectorAll('[data-tf]')) b.setAttribute('aria-pressed',String(b.dataset.tf===st.tf));
   for(const b of document.querySelectorAll('[data-ix]')) b.setAttribute('aria-pressed',String(b.dataset.ix===st.ix));
   const base=visible(); const cnt={}; for(const r of base){ const g=gOf(r[st.tf]); cnt[g]=(cnt[g]||0)+1; }
@@ -360,7 +380,7 @@ function rowHTML(r){
   return `<div class="item"><div class="row" role="button" tabindex="0" data-s="${r.s}" aria-expanded="${open}">
     <span class="sym"><b class="num">${esc(r.s)}</b>${idx}${isNew}${mailCtl(r.s)}<small>${esc(r.n)}</small></span>
     <span class="price num">${priceHTML(r)}</span>
-    <span class="st"><span class="stc"><span><span class="badge g-${g}"><b class="gl num">${g==='N'?'–':g}</b> ${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span><span class="sinceslot">${sinceHTML(r,a)}</span></span>
+    <span class="st"><span class="stc"><span><span class="badge g-${g}"><b class="gl num">${g==='N'?'–':g}</b> ${G[g].t}</span><span class="nowslot">${nowTag(r,a)}</span></span><span class="sinceslot">${sinceHTML(r,a)}</span><span class="flagslot">${flagsHTML(r,a,st.tf)}</span></span>
     <span class="posw"><span class="pos" style="display:block"><i class="zs"></i><i class="zi"></i><i class="pt" style="left:${p.toFixed(1)}%"></i></span></span>
     <span class="nums">
       <span><span class="k">SMZ</span><span class="num">${fmt(Z.smzBot)}–${fmt(Z.smzTop)}</span></span>
@@ -489,11 +509,12 @@ function refreshLive(syms){
     const el=document.querySelector(`.row[data-s="${r.s}"]`); if(!el) continue;
     el.querySelector('.price').innerHTML=priceHTML(r);
     el.querySelector('.pt').style.left=posPct(a,cur(r).p).toFixed(1)+'%';
-    el.querySelector('.nowslot').innerHTML=nowTag(r,a); el.querySelector('.sinceslot').innerHTML=sinceHTML(r,a);
+    el.querySelector('.nowslot').innerHTML=nowTag(r,a); el.querySelector('.sinceslot').innerHTML=sinceHTML(r,a); const fs=el.querySelector('.flagslot'); if(fs) fs.innerHTML=flagsHTML(r,a,st.tf);
     if(st.open===r.s){ const d=document.getElementById('d-'+r.s); if(d){ d.querySelector('.lvline').innerHTML=liveLine(r,a); const e=d.querySelector('.entryline'); if(e) e.innerHTML=entryLine(r,a); const dl=d.querySelector('.distline'); if(dl) dl.innerHTML=distLine(r,a); const box=d.querySelector('.chart'); if(!box.dataset.busy) drawChart(box,r); } }
   }
 }
 function liveStatus(){
+  const mk=$('#mkt'); if(mk&&SCAN){ const h=mktHTML(); mk.hidden=!h; mk.innerHTML=h; }
   const el=$('#live'); el.hidden=false;
   if(INLINE){ el.className='live'; el.innerHTML=`<i class="ld"></i>מחירי סגירה. מחירים בזמן אמת: <a href="${SITE}" target="_blank" rel="noopener">הגרסה המתעדכנת</a>`; return; }
   const n=SCAN.rows.filter(r=>liveOf(r)).length;
