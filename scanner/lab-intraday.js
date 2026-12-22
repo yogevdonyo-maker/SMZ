@@ -19,7 +19,7 @@
    how many were skipped (stop first) or missed (no trigger), and the base on exactly the same signals. */
 const fs = require('fs'), path = require('path');
 const SMZ = require('./smz-engine.js');
-const { loadUniverse, yahooBars } = require('./scan.js');
+const { loadUniverse, yahooBars, get } = require('./scan.js');
 const opt = k => { const i = process.argv.indexOf('--' + k); return i < 0 ? null : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 const nyDate = t => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -29,9 +29,7 @@ async function hourly(sym) {
   const y = sym.replace('.', '-'), now = Math.floor(Date.now() / 1000); let err;
   for (const [host, days] of [['query1', 729], ['query2', 729], ['query1', 700], ['query2', 365]]) { const from = now - days * 86400;
     try {
-      const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?period1=${from}&period2=${now}&interval=60m`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(45000) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json(); const res = j.chart && j.chart.result && j.chart.result[0]; if (!res) throw new Error('empty');
+      const j = await get(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?period1=${from}&period2=${now}&interval=60m`, 'json'); const res = j.chart && j.chart.result && j.chart.result[0]; if (!res) throw new Error('empty');
       const Q = res.indicators.quote[0], T = res.timestamp || [], out = [];
       for (let i = 0; i < T.length; i++) { const c = Q.close[i]; if (c == null || Q.high[i] == null || Q.low[i] == null) continue;
         const hm = nyHM(T[i]); if (hm < 570 || hm >= 960) continue;                // regular session only
@@ -126,7 +124,7 @@ async function main() {
       } catch (e) { failed++; if (failed <= 5) console.log('failed', s, e && e.message); }
     }
   }
-  await Promise.all(Array.from({ length: 6 }, worker));
+  await Promise.all(Array.from({ length: 3 }, worker));   // Yahoo answers 429 to more
   // summaries on signals that every variant could judge (no 'open'/'nodata')
   const sum = (L, f) => L.reduce((p, x) => p + f(x), 0);
   const summarize = list => {
