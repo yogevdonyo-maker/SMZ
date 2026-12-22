@@ -38,6 +38,8 @@ table{ border-collapse:collapse; width:100%; font-size:13px; } th,td{ padding:6p
 details.how{ border:1px solid var(--line); border-radius:var(--radius); background:var(--bg2); padding:10px 14px; } details.how summary{ cursor:pointer; font-weight:600; } details.how ul{ margin:8px 0 2px; padding-inline-start:20px; max-width:80ch; } details.how li{ margin-bottom:4px; }
 .more{ margin:10px; }
 @media (max-width:640px){ .chart svg{ height:200px; } .count{ width:100%; margin-inline-start:0; } }
+.dist .tiles{ margin-bottom:10px; } .hist{ display:flex; flex-direction:column; gap:4px; max-width:620px; } .hb{ display:grid; grid-template-columns:110px 1fr 90px; gap:8px; align-items:center; font-size:12.5px; } .hbar{ height:12px; background:var(--panel); border-radius:3px; overflow:hidden; direction:ltr; } .hbar i{ display:block; height:100%; opacity:.75; } .hn{ text-align:left; } .note.small{ font-size:13px; margin-top:10px; }
+.note{ background:var(--panel); border-radius:var(--radius); padding:9px 12px; max-width:90ch; }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -52,6 +54,8 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
 
   <div class="tiles" id="tiles"></div>
   <div class="verdict" id="verdict"></div>
+
+  <section><h2>איך הרווח מתחלק <span class="muted" style="font-weight:400;font-size:12px">· למה רצף של סטופים הוא חלק מהשיטה ולמה לא בוחרים איתותים לפי תחושה</span></h2><div class="dist" id="dist"></div></section>
 
   <section><h2>עקומת R מצטברת <span class="muted" style="font-weight:400;font-size:12px">· סכום ה-R של כל האיתותים שנסגרו, לפי חודש הסגירה. R אחד = הסיכון עד הסטופ המבני</span></h2><div class="chart" id="chart"></div></section>
 
@@ -126,6 +130,7 @@ function stats(list){
     spy:sp.length?+avg(sp.map(g=>g.spy)).toFixed(2):null,alpha:sp.length?+avg(sp.map(g=>g.ret-g.spy)).toFixed(2):null};
 }
 function periodFrom(){ const y=T.asOf.slice(0,4); if(st.per==='ytd') return y+'-01-01'; if(st.per==='12m'){ const d=new Date(T.asOf+'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear()-1); return d.toISOString().slice(0,10); } return '0000'; }
+function PER_LBL(){ return periodLabel(); }
 function periodLabel(){ return st.per==='ytd'?'מתחילת '+T.asOf.slice(0,4):st.per==='12m'?'ב-12 החודשים האחרונים':'בכל ההיסטוריה'; }
 function compute(){
   const from=periodFrom(); const L=T.signals.filter(g=>g.tf===st.tf&&g.date>=from); CUR.list=L; CUR.all=stats(L);
@@ -146,6 +151,23 @@ const ST={smz:'SMZ',deep:'דיסקאונט עמוק',under:'מתחת לשפל'};
 const CF={'bx':'BX בלבד','so':'Stoch בלבד','bx+so':'BX + Stoch',none:'ללא'};
 const sg=n=>n==null?'':n>0?'up':n<0?'dn':'';
 
+function dist(){
+  const c=CUR.list.filter(g=>g.exit!=='open'&&g.R!=null).map(g=>g.R).sort((a,b)=>b-a); const box=$('#dist');
+  if(c.length<20){ box.innerHTML='<p class="muted">מעט מדי איתותים סגורים בתקופה הזו.</p>'; return; }
+  const sum=a=>a.reduce((p,q)=>p+q,0), tot=sum(c), n=c.length; const top5=c.slice(0,Math.max(1,Math.round(n*0.05))), top10=c.slice(0,Math.max(1,Math.round(n*0.10)));
+  const med=c[Math.floor(n/2)], ge2=c.filter(x=>x>=2).length/n*100, stops=c.filter(x=>x<=-0.9).length/n*100;
+  // longest losing streak in entry order
+  const seq=CUR.list.filter(g=>g.exit!=='open'&&g.R!=null).sort((a,b)=>a.date<b.date?-1:1); let run=0,best=0; for(const g of seq){ if(g.R<0){ run++; best=Math.max(best,run); } else run=0; }
+  const restR=n>top5.length?sum(c.slice(top5.length))/(n-top5.length):null;
+  // histogram buckets of R
+  const B=[[-9,-1.5,'−1.5R ומטה'],[-1.5,-0.5,'−1.5 עד −0.5'],[-0.5,0,'−0.5 עד 0'],[0,1,'0 עד 1R'],[1,2,'1 עד 2R'],[2,4,'2 עד 4R'],[4,99,'4R ומעלה']];
+  const cnt=B.map(([a,b])=>c.filter(x=>x>a&&x<=b||(a===-9&&x<=b)).length); const mx=Math.max(...cnt);
+  const bars=B.map(([a,b,l],i)=>`<div class="hb"><span class="hl">${l}</span><span class="hbar"><i style="width:${(cnt[i]/mx*100).toFixed(1)}%;background:var(${a>=0?'--up':'--down'})"></i></span><span class="num hn">${cnt[i]} <span class="muted">(${(cnt[i]/n*100).toFixed(0)}%)</span></span></div>`).join('');
+  const tile=(k,v,s2,cls)=>`<div class="tile"><div class="k">${k}</div><div class="v ${cls||''}"><span class="num">${v}</span></div>${s2?`<div class="s">${s2}</div>`:''}</div>`;
+  box.innerHTML=`<div class="tiles">${tile('5% העליונים',(sum(top5)/tot*100).toFixed(0)+'%',`מסך ה-R (${top5.length} איתותים). 10% העליונים: ${(sum(top10)/tot*100).toFixed(0)}%`,'up')}${tile('R חציוני',(med>=0?'+':'')+med.toFixed(2),'העסקה "הטיפוסית" מפסידה מעט',sg(med))}${tile('מגיעים ל-2R ומעלה',ge2.toFixed(0)+'%','מהאיתותים הסגורים')}${tile('נעצרים בסטופ',stops.toFixed(0)+'%','R של −0.9 ומטה')}${tile('רצף הפסדים ארוך',best,'איתותים רצופים בהפסד, בכל המניות יחד לפי סדר הכניסה','dn')}${restR!=null?tile('בלי 5% העליונים',(restR>=0?'+':'')+restR.toFixed(2)+'R','ממוצע שאר האיתותים',sg(restR)):''}</div>
+  <div class="hist">${bars}</div>
+  <p class="note small">השיטה מרוויחה מזנב: מעט עסקאות גדולות מכסות הרבה סטופים קטנים. לכן לוקחים <b>כל</b> כניסה מאושרת באותו סיכון (R קבוע) ולא בוחרים לפי תחושה — מי שמדלג על איתותים מדלג בעיקר על הזנב. רצף של ${best} הפסדים ברצף קרה ${PER_LBL()} והוא חלק מהשיטה, לא סימן שהיא נשברה.</p>`;
+}
 function tiles(){
   const a=CUR.all; const base=CUR.base, spy=a.spy;
   const tile=(k,v,s,cls)=>`<div class="tile"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
@@ -198,7 +220,7 @@ function log(){
 function render(){
   for(const b of document.querySelectorAll('[data-tf]')) b.setAttribute('aria-pressed',String(b.dataset.tf===st.tf));
   for(const b of document.querySelectorAll('[data-per]')) b.setAttribute('aria-pressed',String(b.dataset.per===st.per));
-  compute(); tiles(); chart();
+  compute(); tiles(); dist(); chart();
   table($('#t-score'),CUR.score,'ציון'); table($('#t-status'),CUR.status,'מיקום'); table($('#t-conf'),CUR.conf,'אישור'); table($('#t-year'),CUR.year,'חודש כניסה');
   log();
 }
