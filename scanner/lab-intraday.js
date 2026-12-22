@@ -77,7 +77,7 @@ async function main() {
   const core = Object.keys(U).filter(s => U[s].idx.some(x => x === 'sp' || x === 'ndx' || x === 'x'));
   const syms = opt('only') ? String(opt('only')).toUpperCase().split(',') : core;
   const fakeIntraday = opt('fake');                                               // local smoke test without the network
-  const VARS = []; for (const tf of ['1h', '4h']) for (const trig of ['flip', 'bos', 'any']) for (const tight of [false, true]) VARS.push({ id: `${tf}-${trig}${tight ? '-tight' : ''}`, tf, trig, tight });
+  const VARS = [{ id: 'now-tight1', tf: 'now', look: 1 }, { id: 'now-tight3', tf: 'now', look: 3 }]; for (const tf of ['1h', '4h']) for (const trig of ['flip', 'bos', 'any']) for (const tight of [false, true]) VARS.push({ id: `${tf}-${trig}${tight ? '-tight' : ''}`, tf, trig, tight });
   const rows = []; let failed = 0, done = 0, minDate = null;
   const queue = syms.slice();
   async function worker() {
@@ -99,6 +99,11 @@ async function main() {
           const H = SMZ.HORIZON[g.tf], end = g.ix + H, waitN = g.tf === 'd' ? WAIT : WAIT * 2;
           const row = { s, tf: g.tf, date: g.date, y: g.date.slice(0, 4), base: { R: g.R, ret: g.ret, exit: g.exit }, v: {} };
           for (const V of VARS) {
+            if (V.tf === 'now') {   // control: the daily entry as today, with the tight stop under the low of the signal day (or of the last 3 days)
+              let low = Infinity; for (let k = g.ix - V.look + 1; k <= g.ix; k++) low = Math.min(low, daily[k].l);
+              const stop = Math.max(g.stop, low * 0.98); if (!(g.entry > stop)) { row.v[V.id] = { st: 'missed' }; continue; }
+              const out = settleDaily(daily, g.ix + 1, end, g.entry, stop, g.t1); if (!out) { row.v[V.id] = { st: 'open' }; continue; }
+              row.v[V.id] = { st: 'taken', R: +((out.px - g.entry) / (g.entry - stop)).toFixed(2), ret: +((out.px / g.entry - 1) * 100).toFixed(2), exit: out.exit, gain: 0, risk: +((1 - stop / g.entry) * 100).toFixed(1) }; continue; }
             const bars = ints[V.tf]; let res = null, low = Infinity;
             const lastDay = daily[Math.min(g.ix + waitN, daily.length - 1)]; const lastD = SMZ.day(lastDay.t);
             let i0 = bars.findIndex(b => b.d > g.date); if (i0 < 0) { row.v[V.id] = { st: 'nodata' }; continue; }
