@@ -36,4 +36,4 @@ jobs:
           git add scanner/data/scan.json scanner/data/universe.json scanner/data/series scanner/data/track.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "scan: $(node -p "require('./scanner/data/scan.json').asOf")"
-          git push
+          for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push && break; sleep 15; done
