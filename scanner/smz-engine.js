@@ -127,14 +127,16 @@
   // daily -> weekly (weeks start Monday, UTC date of the bar)
   function monthlyCloses(daily) {
     const out = []; let key = null;
-    for (const b of daily) { const k = new Date(b.t * 1000).toISOString().slice(0, 7); if (k !== key) { out.push(b.c); key = k; } else out[out.length - 1] = b.c; }
+    for (const b of daily) {
+      let k = b._m; if (k === undefined) { const d = new Date(b.t * 1000); k = b._m = d.getUTCFullYear() * 12 + d.getUTCMonth(); }   // cached on the bar: the backtest rescans the same bars
+      if (k !== key) { out.push(b.c); key = k; } else out[out.length - 1] = b.c;
+    }
     return out;
   }
   function toWeekly(daily) {
     const out = []; let cur = null, key = null;
     for (const b of daily) {
-      const d = new Date(b.t * 1000); const dow = (d.getUTCDay() + 6) % 7;
-      const k = Math.floor(b.t / 86400) - dow;
+      let k = b._w; if (k === undefined) { const d = new Date(b.t * 1000); const dow = (d.getUTCDay() + 6) % 7; k = b._w = Math.floor(b.t / 86400) - dow; }
       if (k !== key) { if (cur) out.push(cur); key = k; cur = { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }; }
       else { if (b.h > cur.h) cur.h = b.h; if (b.l < cur.l) cur.l = b.l; cur.c = b.c; cur.v += b.v || 0; }
     }
