@@ -26,8 +26,8 @@ const nyDate = t => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: '
 const nyHM = t => { const s = new Date(t * 1000).toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour12: false }); return +s.slice(0, 2) * 60 + +s.slice(3, 5); };
 
 async function hourly(sym) {
-  const y = sym.replace('.', '-'), now = Math.floor(Date.now() / 1000), from = now - 729 * 86400; let err;
-  for (const host of ['query1', 'query2']) {
+  const y = sym.replace('.', '-'), now = Math.floor(Date.now() / 1000); let err;
+  for (const [host, days] of [['query1', 729], ['query2', 729], ['query1', 700], ['query2', 365]]) { const from = now - days * 86400;
     try {
       const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?period1=${from}&period2=${now}&interval=60m`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(45000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -123,7 +123,7 @@ async function main() {
           rows.push(row);
         }
         done++; if (done % 50 === 0) console.log(`${done} tickers, ${rows.length} signals`);
-      } catch (e) { failed++; }
+      } catch (e) { failed++; if (failed <= 5) console.log('failed', s, e && e.message); }
     }
   }
   await Promise.all(Array.from({ length: 6 }, worker));
