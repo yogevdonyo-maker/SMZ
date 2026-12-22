@@ -65,7 +65,7 @@ button{ cursor:pointer; }
 .count{ color:var(--muted); font-size:13px; margin-inline-start:auto; }
 
 /* list */
-.list{ border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+.list{ border:1px solid var(--line); border-radius:var(--radius); }
 .row, .lhead{ display:grid; grid-template-columns:minmax(140px,1.4fr) 88px 150px minmax(120px,1.1fr) 124px 72px 72px 50px 158px 36px; gap:10px; align-items:center; padding:9px 12px; }
 .lhead{ background:var(--bg2); color:var(--muted); font-size:12px; border-bottom:1px solid var(--line); }
 .row{ width:100%; border:0; border-bottom:1px solid var(--line); background:var(--bg); text-align:start; cursor:pointer; user-select:none; }
@@ -170,6 +170,11 @@ details.how li{ margin-bottom:5px; }
 .gl{ font-weight:700; letter-spacing:.02em; }
 .flags{ display:flex; flex-wrap:wrap; gap:3px; margin-top:3px; } .flag{ font-size:10.5px; line-height:1.5; padding:0 6px; border-radius:8px; background:var(--panel); color:var(--muted); white-space:nowrap; } .flag.good{ background:var(--up-bg); color:var(--up); } .flag.warn{ background:var(--amber-bg); color:var(--amber); } .flag.bad{ background:var(--down-bg); color:var(--down); font-weight:600; }
 .mkt{ font-size:12px; color:var(--muted); } .mkt .dnc{ color:var(--down); }
+.flag{ position:relative; display:inline-flex; align-items:center; gap:3px; cursor:help; }
+.flag .fi{ font-style:normal; font-weight:700; font-size:8.5px; line-height:1; width:11px; height:11px; border-radius:50%; border:1px solid currentColor; display:inline-flex; align-items:center; justify-content:center; opacity:.75; font-family:Georgia,serif; }
+.flag .ftip{ display:none; position:absolute; top:calc(100% + 6px); right:0; z-index:30; width:min(300px,78vw); white-space:normal; font-size:12.5px; line-height:1.5; font-weight:400; color:var(--text); background:var(--bg); border:1px solid var(--line2); border-radius:6px; padding:9px 11px; box-shadow:0 6px 20px rgba(0,0,0,.18); text-align:start; }
+.flag:hover .ftip, .flag:focus .ftip, .flag:focus-within .ftip{ display:block; }
+.flag:focus{ outline:2px solid var(--blue); outline-offset:1px; }
 </style>
 </head>
 <body>
@@ -288,12 +293,21 @@ function sinceRet(r,a){ if(a.sp==null||!a.since) return null; const c=cur(r); re
 /* labels from the AI insights (22.12.2026): measured in the track record, shown as information, they do not change the grade */
 function flagsHTML(r,a,tf){
   if(!a) return ''; const out=[]; const p=cur(r).p; const inZone=a.g==='A'||a.g==='B';
-  if(inZone&&a.ss!=null&&p){ const risk=(1-a.ss/p)*100; out.push(`<span class="flag ${risk>50?'bad':risk>25?'warn':risk<=8?'good':''}" title="המרחק מהמחיר לסטופ המבני. 2026: עד 8% – הכניסות הטובות ביותר; 20%+ בשבועי – 3 הצלחות מ-27; מעל 50% – רגל של שנים, לא מחזור">סיכון ${risk.toFixed(0)}%${risk>50?' ⚠':''}</span>`); }
-  const o=r[tf==='d'?'w':'d']; if(a.g==='A'&&o&&o.g==='A'&&tf==='d') out.push(`<span class="flag good" title="כניסה יומית שבאותו זמן גם השבועי בכניסה מאושרת. היסטורית: R 0.55 מול 0.21 לכניסה יומית רגילה, בכל אחת מארבע השנים">יומי = שבועי</span>`);
-  if(a.g==='A'&&a.since===SCAN.asOf&&r.ch>=2&&(a.cf||[]).length<2) out.push(`<span class="flag warn" title="נכנסה לאזור/אושרה ביום של +2% ומעלה עם אישור בודד. בשנה האחרונה: 27% הצלחה, R −0.51">יום קפיצה ${pct(r.ch,1)}</span>`);
-  if(inZone&&(a.cf||[]).length===1&&a.cf[0]==='bx') out.push(`<span class="flag warn" title="האישור היחיד הוא BX Trender. היסטורית: אף אחד מ-97 איתותים יומיים כאלה לא הגיע ליעד; R −0.19 (2026: −0.51)">BX בלבד</span>`);
-  if(inZone&&a.tc>=2) out.push(`<span class="flag" title="המחיר נוגע באזור של אותו טווח בפעם ה-${a.tc}">נגיעה ${a.tc}</span>`);
-  const T1=a.t1!=null?a.t1:a.hi; if(inZone&&p&&T1/p-1>0.5) out.push(`<span class="flag warn" title="היעד יותר מ-50% מעל המחיר. 2026: יומי R −0.12, שבועי 12.8% הצלחה">יעד ${pct((T1/p-1)*100,0)}</span>`);
+  // a label with an (i): hover, or tap on a phone, opens the explanation
+  const F=(cls,label,tip)=>`<span class="flag ${cls}" tabindex="0" role="button" aria-label="${esc(label)}: הסבר">${label}<i class="fi" aria-hidden="true">i</i><span class="ftip" role="tooltip">${tip}</span></span>`;
+  if(inZone&&a.ss!=null&&p){ const risk=(1-a.ss/p)*100;
+    out.push(F(risk>50?'bad':risk>25?'warn':risk<=8?'good':'',`סיכון ${risk.toFixed(0)}%${risk>50?' ⚠':''}`,
+      `<b>סיכון עד הסטופ</b> – כמה המחיר צריך לרדת מכאן עד הסטופ המבני. ככל שהוא קטן יותר, העסקה "צפופה" יותר ויחס הסיכוי/סיכון טוב יותר.<br>ב-2026: עד 8% – הכניסות הטובות ביותר (יומי R 0.38, שבועי 0.50). 20% ומעלה בשבועי – רק 3 הצלחות מ-27. מעל 50% – הרגל היא שנים של היסטוריה ולא מחזור, והסטופ כמעט חסר משמעות.<br>הגודל לפי 1% סיכון כבר מקטין את הפוזיציה כשהסטופ רחוק.`)); }
+  const o=r[tf==='d'?'w':'d']; if(a.g==='A'&&o&&o.g==='A'&&tf==='d')
+    out.push(F('good','יומי = שבועי',`<b>יומי = שבועי</b> – המניה בכניסה מאושרת גם ביומי וגם בשבועי באותו זמן: המחיר באזור הקנייה של הרגל הקצרה וגם של הרגל הגדולה, והאישור מתקיים בשתיהן.<br>במעקב הביצועים: 56% הצלחה מול 43% בכניסה יומית רגילה, R ממוצע 0.55 מול 0.21 – ובכל אחת מארבע השנים שנבדקו.`));
+  if(a.g==='A'&&a.since===SCAN.asOf&&r.ch>=2&&(a.cf||[]).length<2)
+    out.push(F('warn',`יום קפיצה ${pct(r.ch,1)}`,`<b>יום קפיצה</b> – הכניסה המאושרת נוצרה ביום שבו המניה עלתה 2% ומעלה, עם אישור בודד. הכניסה נמדדת בסגירה, כך שבפועל קונים אחרי הזינוק – קרוב לרדיפה, והסטופ רחוק יותר.<br>בשנה האחרונה: 27% הצלחה, R ממוצע −0.51. לשקול להמתין לנסיגה קטנה, או לקחת בידיעה שזו כניסה חלשה יותר.`));
+  if(inZone&&(a.cf||[]).length===1&&a.cf[0]==='bx')
+    out.push(F('warn','BX בלבד',`<b>BX בלבד</b> – האישור היחיד הוא היפוך של BX Trender, בלי Stochastic RSI שבועי במכירת יתר. מגרסה 5 זה לא מספיק לכניסה מאושרת.<br>היסטורית: אף אחד מ-97 איתותים יומיים כאלה לא הגיע ליעד; R −0.19 (ב-2026 −0.51).`));
+  if(inZone&&a.tc>=2)
+    out.push(F('',`נגיעה ${a.tc}`,`<b>נגיעה ${a.tc}</b> – זו הפעם ה-${a.tc} שהמחיר חוזר לאזור הקנייה של אותו טווח (למשל: נגע, קפץ, וחזר).<br>אצל דיקרלו נגיעה שנייה שמחזיקה היא לרוב סימן טוב – הקונים הגדולים הגנו על האזור שוב. מנגד, ככל שיש יותר נגיעות האזור נחלש.<br>עדיין לא נמדד במעקב הביצועים, ולכן בלי צבע.`));
+  const T1=a.t1!=null?a.t1:a.hi; if(inZone&&p&&T1/p-1>0.5)
+    out.push(F('warn',`יעד ${pct((T1/p-1)*100,0)}`,`<b>יעד רחוק</b> – יעד 1 נמצא יותר מ-50% מעל המחיר. היחס נראה מצוין על הנייר, אבל הדרך ארוכה והסיכוי להגיע נמוך יותר.<br>ב-2026: יומי R −0.12, שבועי 12.8% הצלחה.`));
   return out.length?`<span class="flags">${out.join('')}</span>`:'';
 }
 function mktHTML(){
@@ -653,6 +667,7 @@ function start(data){
     const i=e.target.closest('[data-ix]'); if(i){ st.ix=i.dataset.ix; LS.set('smzscan.ix',st.ix); render(); return; }
     const mb=e.target.closest('.mailbtn'); if(mb){ if(mb.getAttribute('aria-disabled')!=='true') mailSend(mb.dataset.mail); return; }
     const ml=e.target.closest('a.maillink'); if(ml){ markSent(ml.dataset.open); setTimeout(render,300); return; }
+    if(e.target.closest('.flag')) return;   // a label's explanation, not the row
     const r=e.target.closest('.row'); if(r){ toggleRow(r.dataset.s); } });
   document.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const t=e.target; if(t.classList&&t.classList.contains('row')){ e.preventDefault(); t.click(); } else if(t.classList&&t.classList.contains('mailbtn')){ e.preventDefault(); t.click(); } });
   // opened from the website with #TICKER: show that stock
