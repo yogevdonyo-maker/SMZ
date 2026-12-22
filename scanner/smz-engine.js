@@ -23,15 +23,17 @@
   'use strict';
 
   const CFG = {
-    version: 4,
+    version: 5,
     // v4 (22.12.2026): the parts of the lab's verified package that keep every DiCarlo reference level (test/run-fixture.js):
     // a daily range breaks on one close under its low; a weekly leg must be at least 4 ATR. Daily swing strength 20, weekly
     // breakCloses 1 and weekly minLegAtr 5 scored better in the lab but move the ranges away from his HOOD, ORCL and BE calls.
     d: { strength: 10, lookback: 520, minLegAtr: 6, minLegPct: 0.12, nearAtr: 1.5, recent: 15, chart: 260, breakCloses: 1, gap: 5 },
     w: { strength: 6, lookback: 270, minLegAtr: 4, minLegPct: 0.25, nearAtr: 1.5, recent: 8, chart: 200, breakCloses: 2, gap: 2, cycle: 104 },
-    confirm: 'any',                              // confirmation for grade A: 'any' = BX turn or weekly Stoch RSI oversold · 'so' = Stoch RSI required ·
-                                                 // 'so|bx2' = Stoch RSI, or a BX turn on the daily and the weekly together
-    monthly: null,                               // weekly setups need the monthly B-Xtrender: null = not checked · 'green' = above zero · 'up' = green or rising
+    // v5 (22.12.2026, lab 2026-12-22-so-monthly-combined, fixture green): confirmation = weekly Stoch RSI oversold (a BX turn adds score
+    // but does not confirm on its own); a weekly setup needs the monthly B-Xtrender green ("if the Monthly BX keeps holding green").
+    // Daily R 0.34 -> 0.39 (2026 0.18 -> 0.24); weekly R 0.64 -> 0.91, alpha 1.5 -> 4.8 (2026 -0.11 -> +0.20), half the weekly signals.
+    confirm: 'so',                               // 'any' = BX turn or weekly Stoch RSI oversold · 'so' = Stoch RSI required · 'so|bx2' = Stoch RSI, or BX on daily and weekly
+    monthly: 'green',                            // weekly setups need the monthly B-Xtrender: null = not checked · 'green' = above zero · 'up' = green or rising
     inst: 0.618, smzTop: 0.786, smzBot: 0.826,   // retracement levels
     entry1: 0.705, entry2: 0.806,                // resting limits: middle of the institutional zone / of the SMZ
     stopPct: 0.02,                               // a stop level sits 2% under the swing low (or under the SMZ); it is acted on at a close
