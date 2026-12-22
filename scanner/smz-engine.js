@@ -349,7 +349,7 @@
     const dn = CFG.d.chart, wn = CFG.w.chart;
     return { s: sym, n: meta.name || sym, i: meta.idx || [], p: px(r.price), ch: +r.chg.toFixed(2), t: day(r.t),
       d: packTf(r.d), w: packTf(r.w),
-      so: r.soW == null ? null : +r.soW.toFixed(1), hf: r.htf ? 1 : 0,
+      so: r.soW == null ? null : +r.soW.toFixed(1), hf: r.htf ? 1 : 0, mb: r.mbx ? r.mbx[0] : null,   // monthly B-Xtrender: g green · h rising while red · r red
       vp: r.vp ? { poc: px(r.vp.poc), sh: px(r.vp.shelf), ln: px(r.vp.lane) } : null,
       cd: daily.slice(-dn).map(b => px(b.c)), d0: day(daily[Math.max(0, daily.length - dn)].t),
       cw: r.weekly.slice(-wn).map(b => px(b.c)), w0: day(r.weekly[Math.max(0, r.weekly.length - wn)].t),
