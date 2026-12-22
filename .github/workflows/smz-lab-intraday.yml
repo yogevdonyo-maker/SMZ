@@ -1,0 +1,46 @@
+name: SMZ lab intraday
+
+# Tests 1-hour and 4-hour entry triggers for the daily/weekly A signals (scanner/lab-intraday.js).
+# Runs when that script changes, or by hand. Result: scanner/data/lab/<name>.json
+on:
+  push:
+    branches: [main]
+    paths: ['scanner/lab-intraday.js']
+  workflow_dispatch:
+    inputs:
+      name:
+        description: result file name
+        required: true
+        default: intraday
+      wait:
+        description: sessions to wait for the trigger (daily; weekly waits twice as long)
+        required: true
+        default: '5'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smz-lab-intraday
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Replay
+        run: node scanner/lab-intraday.js --name "${{ github.event.inputs.name || 'intraday' }}" --wait "${{ github.event.inputs.wait || '5' }}"
+      - name: Publish
+        run: |
+          git config user.name "smz-lab"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -- scanner/data/universe.json 2>/dev/null || true
+          git add scanner/data/lab
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "lab: intraday entry timing"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push && break; sleep 15; done
