@@ -7,7 +7,7 @@
    node scan.js                      full scan
    node scan.js --only HOOD,NVDA     a few tickers (does not touch scan.json unless --out is given)
    node scan.js --indexes-only       the old universe (S&P 500 + Nasdaq-100 + extras), no market-wide list
-   node scan.js --min-cap 300000000  market-cap floor for the market-wide list (default $300M; env SMZ_MIN_CAP)
+   node scan.js --min-cap 1000000000 market-cap floor for the market-wide list (default $1B; env SMZ_MIN_CAP)
    node scan.js --fixture file.json  bars from a local file instead of the network (tests)
    node scan.js --no-track           skip the track record (data/track.json: every past signal of the core universe replayed and settled)
    Needs Node 18+ (built-in fetch). No packages to install. */
@@ -20,7 +20,7 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (ar
 const DATA = path.join(__dirname, 'data');
 const OUT = opt('out', opt('only') ? null : path.join(DATA, 'scan.json'));
 const CONC = +opt('concurrency', 6);
-const MIN_CAP = +opt('min-cap', process.env.SMZ_MIN_CAP || 300e6);   // market-wide list: stocks at or above this market cap
+const MIN_CAP = +opt('min-cap', process.env.SMZ_MIN_CAP || 1e9);   // market-wide list: stocks at or above this market cap
 const US_LIST = !opt('indexes-only') && process.env.SMZ_US !== '0';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -89,6 +89,7 @@ async function loadUniverse() {
     const got = parseNdx(j.parse.text['*']);
     if (got.length >= 90) ndx = got; else throw new Error('only ' + got.length + ' rows');
   } catch (e) { notes.push('Nasdaq-100 list not refreshed (' + e.message + '), using the saved one'); }
+  us = us.filter(x => x[2] * 1e6 >= MIN_CAP);   // the saved list may come from a lower floor
   const extraFile = path.join(__dirname, 'extra-tickers.txt');
   const extra = fs.existsSync(extraFile) ? fs.readFileSync(extraFile, 'utf8').split(/\r?\n/).map(s => s.replace(/#.*/, '').trim().toUpperCase()).filter(Boolean) : [];
   if (!opt('fixture') && !opt('only')) fs.writeFileSync(cacheFile, JSON.stringify({ sp, ndx, us, usMinCap: MIN_CAP, usAsOf: new Date().toISOString().slice(0, 10) }, null, 0));
