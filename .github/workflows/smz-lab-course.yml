@@ -1,0 +1,37 @@
+name: SMZ lab course
+
+# Replays the rules of DiCarlo's free course (Hand-Drawn Cycle Setup) on real prices (scanner/lab-course.js).
+# Runs when that script changes, or by hand. Result: scanner/data/lab/course.json
+on:
+  push:
+    branches: [main]
+    paths: ['scanner/lab-course.js']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smz-lab-course
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scanner/test/course-example.js
+      - run: node --max-old-space-size=6000 scanner/lab-course.js --name course
+      - name: Publish
+        run: |
+          git config user.name "smz-lab"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -- scanner/data/universe.json 2>/dev/null || true
+          git add scanner/data/lab
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "lab: course rules"
+          for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push && break; sleep 15; done
