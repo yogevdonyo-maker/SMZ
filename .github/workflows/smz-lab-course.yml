@@ -1,11 +1,11 @@
 name: SMZ lab course
 
-# Replays the rules of DiCarlo's free course (Hand-Drawn Cycle Setup) on real prices (scanner/lab-course.js).
+# Replays the rules of DiCarlo's free course (Hand-Drawn Cycle Setup) on real prices (scanner/lab-course.js, lab-course2.js).
 # Runs when that script changes, or by hand. Result: scanner/data/lab/course.json
 on:
   push:
     branches: [main]
-    paths: ['scanner/lab-course.js']
+    paths: ['scanner/lab-course2.js']
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 20
       - run: node scanner/test/course-example.js
-      - run: node --max-old-space-size=6000 scanner/lab-course.js --name course
+      - run: node --max-old-space-size=6000 scanner/lab-course2.js --name course-engine
       - name: Publish
         run: |
           git config user.name "smz-lab"

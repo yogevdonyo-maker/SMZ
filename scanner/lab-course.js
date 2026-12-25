@@ -47,10 +47,10 @@ function aggregate(daily, tf) {      // bars of the setup timeframe, each with t
   const out = []; let k0 = null, cur; daily.forEach((b, i) => { const k = wKey(b.t); if (k !== k0) { k0 = k; cur = { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, e: i }; out.push(cur); } else { cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c; cur.e = i; } }); return out;
 }
 /* one pass of the course structure; plan = { lv, stopPct, bx:'req'|'red'|'any', so:bool, breaks:1|2 } */
-function course(bars, bx, so, k, plan, minLeg) {
+function course(bars, bx, so, k, plan, minLeg, state) {   // state (optional array): 1 = bullish structure after this bar closed, 0 = broken (redistribution)
   const n = bars.length - 1, sig = []; let bull = false, H = -Infinity, hi = 0, PL = null, LH = null, LL = Infinity, run = 0, pos = null;
   let used = false;                                       // one fill per range
-  for (let i = 0; i <= n; i++) { const b = bars[i];
+  for (let i = 0; i <= n; i++) { const b = bars[i]; if (state && i) state[i - 1] = bull ? 1 : 0;
     // 1. work the position / the resting order on this bar, using what was known at the previous close
     if (pos) {
       if (b.h >= pos.t1) { sig.push(Object.assign(pos, { x: i, exit: 'target', px: Math.max(pos.t1, b.o) })); pos = null; }
@@ -76,6 +76,7 @@ function course(bars, bx, so, k, plan, minLeg) {
         if (lo > before) { bull = true; PL = lo; H = b.h; hi = i; used = false; run = 0; } }
     }
   }
+  if (state) state[n] = bull ? 1 : 0;
   if (pos) sig.push(Object.assign(pos, { x: n, exit: 'open', px: bars[n].c }));
   return sig;
 }
@@ -127,4 +128,4 @@ async function main() {
   if (fake) for (const k of Object.keys(out.res)) if (/leg0\|L(61.8|78.6)$|engine\|live$/.test(k)) console.log(k, JSON.stringify(out.res[k].all));
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-module.exports = { course, htfBx, aggregate, mKey, wKey };
+module.exports = { course, htfBx, aggregate, mKey, wKey, longBars, stat, PER, day };
