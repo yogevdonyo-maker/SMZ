@@ -49,7 +49,7 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
 
   <div class="bar">
     <div class="seg" role="group" aria-label="מסגרת זמן"><button type="button" data-tf="d">יומי · עסקאות ל-63 ימי מסחר</button><button type="button" data-tf="w">שבועי · פוזיציות ל-250 ימי מסחר</button></div>
-    <div class="seg" role="group" aria-label="תקופת הכניסה"><button type="button" data-per="ytd">כניסות מתחילת השנה</button><button type="button" data-per="12m">12 חודשים אחרונים</button><button type="button" data-per="all">כל ההיסטוריה</button></div>
+    <div class="seg" role="group" aria-label="תקופת הכניסה"><button type="button" data-per="ytd">כניסות מתחילת השנה</button><button type="button" data-per="12m">12 חודשים אחרונים</button><button type="button" data-per="5y">5 שנים אחרונות</button><button type="button" data-per="all">מ-2015</button></div>
   </div>
 
   <div class="tiles" id="tiles"></div>
@@ -59,11 +59,13 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
 
   <section><h2>עקומת R מצטברת <span class="muted" style="font-weight:400;font-size:12px">· סכום ה-R של כל האיתותים שנסגרו, לפי חודש הסגירה. R אחד = הסיכון עד הסטופ המבני</span></h2><div class="chart" id="chart"></div></section>
 
+  <section><h2>שבועי בלי BX חודשי ירוק <span class="muted" style="font-weight:400;font-size:12px">· מה עשו האיתותים שהתנאי החודשי חוסם</span></h2><div id="nobx"></div></section>
+
   <div class="grid2">
     <div class="box"><h2>לפי ציון הסורק</h2><div class="in" id="t-score"></div></div>
     <div class="box"><h2>לפי מיקום בכניסה</h2><div class="in" id="t-status"></div></div>
     <div class="box"><h2>לפי סוג האישור</h2><div class="in" id="t-conf"></div></div>
-    <div class="box"><h2>לפי חודש הכניסה</h2><div class="in" id="t-year"></div></div>
+    <div class="box"><h2 id="h-year">לפי חודש הכניסה</h2><div class="in" id="t-year"></div></div>
   </div>
 
   <section>
@@ -81,9 +83,10 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
       <li><b>התקופה</b> נקבעת לפי תאריך הכניסה. ברירת המחדל היא כניסות מתחילת השנה הנוכחית; איתות שנכנס בשנה שעברה ונסגר השנה שייך לשנה שעברה.</li>
       <li><b>איתות</b> = היום הראשון שבו מסגרת זמן מקבלת "כניסה מאושרת" (A). כניסה בסגירה של אותו יום. איתות חדש באותה מסגרת זמן נספר רק אחרי שהקודם נסגר.</li>
       <li><b>איתות פתוח</b> מוצג לפי המחיר החי (כשהשוק פתוח, מתעדכן בכל דקה) ולפי הסגירה האחרונה כשאין מחיר חי; הסיכומים והעקומה כוללים רק איתותים שנסגרו, ולכן הם משתנים רק אחרי הסריקה היומית.</li>
-      <li><b>יציאה</b>, לפי הסדר בכל נר: סגירה מתחת לסטופ המבני (יציאה בסגירה), השיא נוגע ביעד 1 (יציאה ביעד, כמו פקודת מכירה מונחת), או תום האופק (63 ימי מסחר ליומי, 250 לשבועי: יציאה בסגירה).</li>
+      <li><b>יציאה</b>, לפי הסדר בכל נר: סגירה שבועית מתחת לסטופ המבני (יציאה בסגירה הזו; ירידה מתחתיו באמצע השבוע לא נחשבת, מ-25.12.2026 גם לאחור על כל ההיסטוריה), השיא נוגע ביעד 1 (יציאה ביעד, כמו פקודת מכירה מונחת), או תום האופק (63 ימי מסחר ליומי, 250 לשבועי: יציאה בסגירה).</li>
+      <li><b>למה מ-2015.</b> עד 25.12.2026 המעקב ראה 5 שנים בלבד, ובהן התקופה הטובה של 2023–2025. ההיסטוריה הארוכה נותנת מספרים נמוכים ואמינים יותר.</li>
       <li><b>R</b> = הרווח או ההפסד חלקי המרחק מהכניסה לסטופ. +2R אומר שהרווח היה כפול מהסיכון. סכום R מצטבר הוא עקומת ההון של מי שמסכן סכום קבוע בכל איתות.</li>
-      <li><b>ההשוואות:</b> "SPY באותו חלון" הוא מה שעשה מדד S&P 500 בין הכניסה ליציאה של כל איתות. "קנייה בכל יום" הוא ממוצע התשואה הקדימה של אותן מניות מכל יום שהוא באותה שנת כניסה, לאותו אופק. אם השיטה לא מנצחת את שניהם, האיתותים לא מוסיפים מידע.</li>
+      <li><b>ההשוואות:</b> "SPY באותו חלון" הוא מה שעשה מדד S&P 500 בין הכניסה ליציאה של כל איתות. "קנייה בכל יום" הוא ממוצע התשואה הקדימה של אותן מניות מכל יום שהוא באותה שנת כניסה, לאותו אופק. שימו לב: קנייה אקראית מוחזקת תמיד לכל האופק (בשבועי 250 ימי מסחר), והאיתותים מוחזקים פחות בממוצע, ולכן ההשוואה הזו מחמירה עם השיטה. אם השיטה לא מנצחת את שניהם, האיתותים לא מוסיפים מידע.</li>
       <li><b>מה חסר:</b> אין עמלות ולא החלקה; מכירה בסטופ מניחה סגירה ולא פתיחה למחרת; היקום הוא הרכב המדדים של היום, ולכן מניות שנפלו מהמדד לא נכללות (הטיית שרידות, שמייפה את התוצאות); האיתותים חופפים ולא מודל של תיק. המספרים טובים להשוואה בין הגדרות, פחות לחיזוי תשואה אבסולוטית.</li>
     </ul>
   </details>
@@ -129,15 +132,16 @@ function stats(list){
     sumR:Rs.length?+sum(Rs).toFixed(1):null,pf:gl>0?+(gp/gl).toFixed(2):null,bars:Math.round(avg(closed.map(x=>x.bars))),
     spy:sp.length?+avg(sp.map(g=>g.spy)).toFixed(2):null,alpha:sp.length?+avg(sp.map(g=>g.ret-g.spy)).toFixed(2):null};
 }
-function periodFrom(){ const y=T.asOf.slice(0,4); if(st.per==='ytd') return y+'-01-01'; if(st.per==='12m'){ const d=new Date(T.asOf+'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear()-1); return d.toISOString().slice(0,10); } return '0000'; }
+function periodFrom(){ const y=T.asOf.slice(0,4); if(st.per==='ytd') return y+'-01-01'; if(st.per==='12m'||st.per==='5y'){ const d=new Date(T.asOf+'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear()-(st.per==='5y'?5:1)); return d.toISOString().slice(0,10); } return '0000'; }
 function PER_LBL(){ return periodLabel(); }
-function periodLabel(){ return st.per==='ytd'?'מתחילת '+T.asOf.slice(0,4):st.per==='12m'?'ב-12 החודשים האחרונים':'בכל ההיסטוריה'; }
+function periodLabel(){ return st.per==='ytd'?'מתחילת '+T.asOf.slice(0,4):st.per==='12m'?'ב-12 החודשים האחרונים':st.per==='5y'?'ב-5 השנים האחרונות':'מאז 2015'; }
+const LONG=()=>st.per==='5y'||st.per==='all';
 function compute(){
   const from=periodFrom(); const L=T.signals.filter(g=>g.tf===st.tf&&g.date>=from); CUR.list=L; CUR.all=stats(L);
   // baseline for the same period: the per-year "buy any day" averages, weighted by this period's signals per year
   const by={}; for(const g of L){ by[g.date.slice(0,4)]=(by[g.date.slice(0,4)]||0)+1; } let bs=0,bn=0; const B=(T.base&&T.base[st.tf])||{}; for(const y of Object.keys(by)) if(B[y]!=null){ bs+=B[y]*by[y]; bn+=by[y]; } CUR.base=bn?+(bs/bn).toFixed(2):null;
   const group=key=>{ const m={}; for(const g of L){ const k=key(g); if(k==null) continue; (m[k]=m[k]||[]).push(g); } const o={}; for(const k of Object.keys(m).sort()) o[k]=stats(m[k]); return o; };
-  CUR.score=group(g=>g.sc>=80?'80+':g.sc>=70?'70–79':g.sc>=60?'60–69':'<60'); CUR.status=group(g=>g.st); CUR.conf=group(g=>g.cf.slice().sort().join('+')||'none'); CUR.year=group(g=>g.date.slice(0,7));
+  CUR.score=group(g=>g.sc>=80?'80+':g.sc>=70?'70–79':g.sc>=60?'60–69':'<60'); CUR.status=group(g=>g.st); CUR.conf=group(g=>g.cf.slice().sort().join('+')||'none'); CUR.year=group(g=>g.date.slice(0,LONG()?4:7));
   const m={}; for(const g of L) if(g.exit!=='open'&&g.R!=null){ const k=g.xd.slice(0,7); m[k]=(m[k]||0)+g.R; } let c=0; CUR.curve=Object.keys(m).sort().map(k=>[k,+(c+=m[k]).toFixed(1),+m[k].toFixed(1)]);
 }
 let T=null;
@@ -164,9 +168,16 @@ function dist(){
   const cnt=B.map(([a,b])=>c.filter(x=>x>a&&x<=b||(a===-9&&x<=b)).length); const mx=Math.max(...cnt);
   const bars=B.map(([a,b,l],i)=>`<div class="hb"><span class="hl">${l}</span><span class="hbar"><i style="width:${(cnt[i]/mx*100).toFixed(1)}%;background:var(${a>=0?'--up':'--down'})"></i></span><span class="num hn">${cnt[i]} <span class="muted">(${(cnt[i]/n*100).toFixed(0)}%)</span></span></div>`).join('');
   const tile=(k,v,s2,cls)=>`<div class="tile"><div class="k">${k}</div><div class="v ${cls||''}"><span class="num">${v}</span></div>${s2?`<div class="s">${s2}</div>`:''}</div>`;
-  box.innerHTML=`<div class="tiles">${tile('5% העליונים',(sum(top5)/tot*100).toFixed(0)+'%',`מסך ה-R (${top5.length} איתותים). 10% העליונים: ${(sum(top10)/tot*100).toFixed(0)}%`,'up')}${tile('R חציוני',(med>=0?'+':'')+med.toFixed(2),'העסקה "הטיפוסית" מפסידה מעט',sg(med))}${tile('מגיעים ל-2R ומעלה',ge2.toFixed(0)+'%','מהאיתותים הסגורים')}${tile('נעצרים בסטופ',stops.toFixed(0)+'%','R של −0.9 ומטה')}${tile('רצף הפסדים ארוך',best,'איתותים רצופים בהפסד, בכל המניות יחד לפי סדר הכניסה','dn')}${restR!=null?tile('בלי 5% העליונים',(restR>=0?'+':'')+restR.toFixed(2)+'R','ממוצע שאר האיתותים',sg(restR)):''}</div>
+  box.innerHTML=`<div class="tiles">${tile('5% העליונים',(sum(top5)/tot*100).toFixed(0)+'%',`מסך ה-R (${top5.length} איתותים). 10% העליונים: ${(sum(top10)/tot*100).toFixed(0)}%`,'up')}${tile('R חציוני',(med>=0?'+':'')+med.toFixed(2),med<=-0.8?'יותר ממחצית העסקאות מפסידות':med<0?'העסקה "הטיפוסית" מפסידה מעט':'העסקה "הטיפוסית" מרוויחה',sg(med))}${tile('מגיעים ל-2R ומעלה',ge2.toFixed(0)+'%','מהאיתותים הסגורים')}${tile('נעצרים בסטופ',stops.toFixed(0)+'%','R של −0.9 ומטה')}${tile('רצף הפסדים ארוך',best,'איתותים רצופים בהפסד, בכל המניות יחד לפי סדר הכניסה','dn')}${restR!=null?tile('בלי 5% העליונים',(restR>=0?'+':'')+restR.toFixed(2)+'R','ממוצע שאר האיתותים',sg(restR)):''}</div>
   <div class="hist">${bars}</div>
   <p class="note small">השיטה מרוויחה מזנב: מעט עסקאות גדולות מכסות הרבה סטופים קטנים. לכן לוקחים <b>כל</b> כניסה מאושרת באותו סיכון (R קבוע) ולא בוחרים לפי תחושה — מי שמדלג על איתותים מדלג בעיקר על הזנב. רצף של ${best} הפסדים ברצף קרה ${PER_LBL()} והוא חלק מהשיטה, לא סימן שהיא נשברה.</p>`;
+}
+// weekly setups that passed everything except the monthly BX: next to the confirmed ones, never inside the numbers above
+function nobx(){
+  const from=periodFrom(), A=stats(T.signals.filter(g=>g.tf==='w'&&g.date>=from)), N=stats((T.noBx||[]).filter(g=>g.date>=from));
+  const row=(l,s)=>`<tr><td>${l}</td><td class="v">${s.n}${s.open?`<span class="muted"> +${s.open}</span>`:''}</td><td class="v">${s.n?s.win+'%':'–'}</td><td class="v ${sg(s.avgR)}">${s.n?f1(s.avgR,2):'–'}</td><td class="v ${sg(s.avg)}">${s.n?pc(s.avg):'–'}</td><td class="v ${sg(s.alpha)}">${s.n?pc(s.alpha):'–'}</td></tr>`;
+  $('#nobx').innerHTML=`<div class="box"><div class="in"><table><tr><th>כניסות ${periodLabel()}</th><th class="v">נסגרו</th><th class="v">הצלחה</th><th class="v">R ממוצע</th><th class="v">תשואה</th><th class="v">מול SPY</th></tr>${row('מאושרות (חודשי ירוק)',A)}${row('חסומות (חודשי לא ירוק)',N)}</table></div></div>
+  <p class="note small">החסומות עמדו בכל התנאים השבועיים חוץ מ-BX חודשי ירוק. הן לא נכללות בשום מספר אחר בעמוד, ואי אפשר לקנות אותן במסחר לפי הספר. התנאי הוא כלל מפורש של דיקרלו, ולכן הוא נשאר; הטבלה בודקת אם הוא באמת עוזר.</p>`;
 }
 function tiles(){
   const a=CUR.all; const base=CUR.base, spy=a.spy;
@@ -220,8 +231,8 @@ function log(){
 function render(){
   for(const b of document.querySelectorAll('[data-tf]')) b.setAttribute('aria-pressed',String(b.dataset.tf===st.tf));
   for(const b of document.querySelectorAll('[data-per]')) b.setAttribute('aria-pressed',String(b.dataset.per===st.per));
-  compute(); tiles(); dist(); chart();
-  table($('#t-score'),CUR.score,'ציון'); table($('#t-status'),CUR.status,'מיקום'); table($('#t-conf'),CUR.conf,'אישור'); table($('#t-year'),CUR.year,'חודש כניסה');
+  compute(); tiles(); dist(); chart(); nobx(); $('#h-year').textContent=LONG()?'לפי שנת הכניסה':'לפי חודש הכניסה';
+  table($('#t-score'),CUR.score,'ציון'); table($('#t-status'),CUR.status,'מיקום'); table($('#t-conf'),CUR.conf,'אישור'); table($('#t-year'),CUR.year,LONG()?'שנת כניסה':'חודש כניסה');
   log();
 }
 function start(data){
