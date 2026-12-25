@@ -11,7 +11,8 @@
           below 0.826, above the swing low: deep discount, still a buy while the low holds
      3. A buy-side zone only counts while the bigger trend is bullish: a daily setup needs a valid weekly range.
      4. Confirmation: B-Xtrender momentum turning up, or the weekly Stochastic RSI oversold ("rubber band").
-     5. Stop: under the swing low, on a closing basis (structural). The tight alternative sits under the SMZ.
+     5. Stop: under the swing low (structural), acted on at a WEEKLY close (since 25.12.2026, his free course: "a weekly close below the
+        protected low"). The tight alternative sits under the SMZ.
      6. Target: back to the swing high; then the 1.272 / 1.618 extensions. The setup must offer at least 3:1.
      7. Volume profile: the heavy shelf below price is the conservative entry; a thin stretch below price is a "fast lane".
 
@@ -31,12 +32,16 @@
     w: { strength: 6, lookback: 270, minLegAtr: 4, minLegPct: 0.25, nearAtr: 1.5, recent: 8, chart: 200, breakCloses: 2, gap: 2, cycle: 104 },
     // v5 (22.12.2026, lab 2026-12-22-so-monthly-combined, fixture green): confirmation = weekly Stoch RSI oversold (a BX turn adds score
     // but does not confirm on its own); a weekly setup needs the monthly B-Xtrender green ("if the Monthly BX keeps holding green").
-    // Daily R 0.34 -> 0.39 (2026 0.18 -> 0.24); weekly R 0.64 -> 0.91, alpha 1.5 -> 4.8 (2026 -0.11 -> +0.20), half the weekly signals.
+    // Measured on 5 years: daily R 0.34 -> 0.39, weekly 0.64 -> 0.91. On 2015+ (lab course-engine) the monthly gate does NOT add R
+    // (weekly 0.31 with it, 0.54 without; more excess over SPY with it). Kept by the user's decision as DiCarlo's explicit rule; the
+    // signals it blocks are tracked separately (track.json noBx).
     confirm: 'so',                               // 'any' = BX turn or weekly Stoch RSI oversold · 'so' = Stoch RSI required · 'so|bx2' = Stoch RSI, or BX on daily and weekly
     monthly: 'green',                            // weekly setups need the monthly B-Xtrender: null = not checked · 'green' = above zero · 'up' = green or rising
     inst: 0.618, smzTop: 0.786, smzBot: 0.826,   // retracement levels
     entry1: 0.705, entry2: 0.806,                // resting limits: middle of the institutional zone / of the SMZ
-    stopPct: 0.02,                               // a stop level sits 2% under the swing low (or under the SMZ); it is acted on at a close
+    stopPct: 0.02,                               // a stop level sits 2% under the swing low (or under the SMZ)
+    stopOn: 'week',                              // the stop is acted on at a 'week' close or a 'day' close (lab course-engine: weekly better in all 8 period cuts)
+    modeK: 3, modeWeeks: 8,                      // weekly structure label: swing strength; no new high for this many weeks = compression
     ext1: 1.272, ext2: 1.618,
     minRR: 3,                                    // "at least $3 of upside for every $1 of risk"
     deepMax: 0.90,                               // below the SMZ a retracement deeper than this is no longer a buy (grade B, "deep") until price is back above it
@@ -126,6 +131,18 @@
   }
 
   /* ---------- bars ---------- */
+  /* Is this day's close also the week's close? next = the following bar's date when known; otherwise the calendar decides:
+     Friday, or Thursday before an NYSE Friday holiday (Sunday for symbols that trade seven days a week). */
+  function weekClose(iso, next, seven) {
+    const T = x => Date.parse(x + 'T00:00:00Z') / 864e5, mon = n => n - (new Date(n * 864e5).getUTCDay() + 6) % 7, n = T(iso);
+    if (next) return mon(T(next)) !== mon(n);
+    const dow = new Date(n * 864e5).getUTCDay(); if (seven) return dow === 0; if (dow === 5) return true; if (dow !== 4) return false;
+    const f = new Date((n + 1) * 864e5), y = f.getUTCFullYear(), md = (f.getUTCMonth() + 1) * 100 + f.getUTCDate();
+    if ([101, 703, 704, 618, 619, 1224, 1225].includes(md)) return true;                       // on a Friday: the holiday itself, or observed for a Saturday
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30,
+      l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), e = h + l - 7 * m + 114;   // Easter Sunday
+    return n + 1 === Date.UTC(y, Math.floor(e / 31) - 1, e % 31 + 1) / 864e5 - 2;                 // Good Friday
+  }
   // daily -> weekly (weeks start Monday, UTC date of the bar)
   function monthlyCloses(daily) {
     const out = []; let key = null;
@@ -195,6 +212,29 @@
       legs.push({ lowI: s.i, low: s.price, highI: hI, high: H, R, floor, bos: prevH ? prevH.price : null });
     }
     return legs;
+  }
+
+  /* Weekly market mode as in DiCarlo's free course (information only, never a condition).
+     A high counts as a swing high once k bars passed without exceeding it. A close above it = higher high, and the protected low becomes
+     the lowest low since that high. One close under the protected low = broken (redistribution) until a higher low forms and a bar closes
+     above the last lower high.
+     mode: 'x' expansion · 'c' compression (structure holds, no new high for CFG.modeWeeks) · 'r' redistribution; lh: a lower high has formed (warning) */
+  function structure(bars, k) {
+    const n = bars.length - 1; let bull = false, seen = false, H = -Infinity, hi = 0, PL = null, LH = null, LL = Infinity;
+    const lowest = (a, z) => { let m = Infinity; for (let i = Math.max(0, a); i <= z; i++) if (bars[i].l < m) m = bars[i].l; return m; };
+    const pivotHigh = j => { if (j < k || j + k > n) return false; for (let m = j - k; m <= j + k; m++) if (m !== j && bars[m].h > bars[j].h) return false; return true; };
+    for (let i = 0; i <= n; i++) { const b = bars[i];
+      if (bull) {
+        if (b.c < PL) { bull = false; LL = b.l; LH = null; continue; }
+        if (b.c > H && i - hi >= k) { PL = lowest(hi + 1, i); H = b.h; hi = i; } else if (b.h > H) { H = b.h; hi = i; }
+      } else {
+        const j = i - k; if (j >= k && i <= n && pivotHigh(j)) LH = { i: j, h: bars[j].h };
+        if (LH && b.c > LH.h) { const lo = lowest(LH.i + 1, i); if (lo > lowest(LH.i - 60, LH.i)) { bull = true; seen = true; PL = lo; H = b.h; hi = i; } }
+      }
+    }
+    if (!bull) return seen || LH ? { mode: 'r', pl: null, h: LH ? LH.h : null, lh: 0 } : null;
+    let lh = 0; for (let j = hi + 1; j <= n - k; j++) if (pivotHigh(j) && bars[j].h < H) lh = 1;
+    return { mode: n - hi >= CFG.modeWeeks ? 'c' : 'x', pl: PL, h: H, lh };
   }
 
   function levels(low, high) {
@@ -349,7 +389,8 @@
     const dn = CFG.d.chart, wn = CFG.w.chart;
     return { s: sym, n: meta.name || sym, i: meta.idx || [], p: px(r.price), ch: +r.chg.toFixed(2), t: day(r.t),
       d: packTf(r.d), w: packTf(r.w),
-      so: r.soW == null ? null : +r.soW.toFixed(1), hf: r.htf ? 1 : 0, mb: r.mbx ? r.mbx[0] : null,   // monthly B-Xtrender: g green · h rising while red · r red
+      so: r.soW == null ? null : +r.soW.toFixed(1), hf: r.htf ? 1 : 0, mb: r.mbx ? r.mbx[0] : null, md: (m => m ? m.mode + (m.lh ? '!' : '') : null)(structure(r.weekly, CFG.modeK)),   // md: weekly mode x/c/r, '!' = lower high
+        // monthly B-Xtrender: g green · h rising while red · r red
       vp: r.vp ? { poc: px(r.vp.poc), sh: px(r.vp.shelf), ln: px(r.vp.lane) } : null,
       cd: daily.slice(-dn).map(b => px(b.c)), d0: day(daily[Math.max(0, daily.length - dn)].t),
       cw: r.weekly.slice(-wn).map(b => px(b.c)), w0: day(r.weekly[Math.max(0, r.weekly.length - wn)].t),
@@ -405,10 +446,16 @@
   const HORIZON = { d: 63, w: 250 };
   function backtestTicker(sym, meta, daily, opts) {
     const o = Object.assign({ start: 300, step: 1 }, opts || {});
-    if (!daily || daily.length < o.start + 20) return { signals: [], base: null };
-    const n = daily.length - 1; const signals = []; const prevG = { d: null, w: null }; const open = { d: null, w: null };
+    if (!daily || daily.length < o.start + 20) return { signals: [], base: null, noBx: [] };
+    const n = daily.length - 1; const signals = [], noBx = []; const prevG = { d: null, w: null }; const open = { d: null, w: null };
+    const dates = daily.map(b => day(b.t)), seven = daily.slice(-10).some(b => new Date(b.t * 1000).getUTCDay() === 0);
+    const stopDay = i => CFG.stopOn !== 'week' || weekClose(dates[i], dates[i + 1], seven);
+    const exitOn = (sg, i, tf) => { const b = daily[i];
+      return b.c < sg.stop && stopDay(i) ? ['stop', b.c] : b.h >= sg.t1 ? ['target', sg.t1] : i - sg.i >= HORIZON[tf] ? ['horizon', b.c] : null; };
+    // weekly setups that miss A only because the monthly BX is not green: followed on their own, never mixed into the signals
+    let prevNo = false, openNo = null;
     for (let i = o.start; i <= n; i += o.step) {
-      const r = scanTicker(daily.slice(0, i + 1)); if (!r) { prevG.d = prevG.w = null; continue; }
+      const r = scanTicker(daily.slice(0, i + 1)); if (!r) { prevG.d = prevG.w = null; prevNo = false; continue; }
       for (const tf of ['d', 'w']) {
         const a = r[tf]; const g = a ? a.grade : null;
         if (g === 'A' && prevG[tf] !== 'A' && !open[tf]) {
@@ -418,21 +465,25 @@
             chg: +r.chg.toFixed(2), risk: +((1 - a.plan.stopStruct / daily[i].c) * 100).toFixed(1), both: other && other.grade === 'A' ? 1 : 0, mbx: r.mbx, tc: a.touches };
           signals.push(sig); open[tf] = sig;
         }
+        if (tf === 'w') { const no = g === 'B' && a.why.length === 1 && a.why[0] === 'mbx';
+          if (no && !prevNo && prevG.w !== 'A' && !openNo) { openNo = { s: sym, tf, date: dates[i], i, sc: a.score, st: a.status, cf: a.conf.slice(), entry: px(daily[i].c), stop: px(a.plan.stopStruct), t1: px(a.plan.t1), rr: +a.plan.rr.toFixed(1), mbx: r.mbx }; noBx.push(openNo); }
+          else if (openNo) { const x = exitOn(openNo, i, tf); if (x) { settle(openNo, x[0], x[1], i, daily); openNo = null; } }
+          prevNo = no; }
         prevG[tf] = g;
         // settle the open signal of this timeframe on today's bar
         const sg = open[tf];
         if (sg && i > sg.i) {
-          const b = daily[i]; let exit = null;
-          if (b.c < sg.stop) exit = ['stop', b.c]; else if (b.h >= sg.t1) exit = ['target', sg.t1]; else if (i - sg.i >= HORIZON[tf]) exit = ['horizon', b.c];
+          const exit = exitOn(sg, i, tf);
           if (exit) { settle(sg, exit[0], exit[1], i, daily); open[tf] = null; }
         }
       }
     }
     for (const tf of ['d', 'w']) if (open[tf]) settle(open[tf], 'open', daily[n].c, n, daily);
+    if (openNo) settle(openNo, 'open', daily[n].c, n, daily);
     // baseline: average forward return of buying on any day, same horizons
     // per entry year, so the page can compare a period's signals with buying any day of that same period
     const base = {}; for (const tf of ['d', 'w']) { const h = HORIZON[tf]; const by = {}; for (let i = o.start; i + h <= n; i += 5) { const y = day(daily[i].t).slice(0, 4); const r = daily[i + h].c / daily[i].c - 1; (by[y] = by[y] || { sum: 0, n: 0 }).sum += r * 100; by[y].n++; } base[tf] = Object.keys(by).length ? by : null; }
-    return { signals, base };
+    return { signals, base, noBx };
   }
   function settle(sg, reason, price, i, daily) {
     let mfe = -Infinity, mae = Infinity;
@@ -458,6 +509,6 @@
       sumR: Rs.length ? +sum(Rs).toFixed(1) : null, pf: gl > 0 ? +(gp / gl).toFixed(2) : null, bars: Math.round(avg(closed.map(x => x.bars))) };
   }
 
-  return { CFG, HORIZON, ema, rsi, bxtrender, bxState, stochRsiK, volumeProfile, atr, toWeekly, findSwings, findLegs, levels, analyze, grade, score, scanTicker,
+  return { CFG, HORIZON, ema, rsi, bxtrender, bxState, stochRsiK, volumeProfile, atr, toWeekly, findSwings, findLegs, structure, weekClose, levels, analyze, grade, score, scanTicker,
     px, day, buildRow, buildScan, barsFromYahoo, backtestTicker, stats };
 });

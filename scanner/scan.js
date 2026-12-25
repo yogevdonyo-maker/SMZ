@@ -102,11 +102,12 @@ async function loadUniverse() {
 }
 
 /* ---------- prices ---------- */
-async function yahooBars(sym) {
+const LONG_FROM = Date.UTC(2012, 0, 1) / 1000;   // the track record replays entries from 2015; the years before warm up the monthly B-Xtrender
+async function yahooBars(sym, long) {
   const y = sym.replace('.', '-'); let err;
   for (const host of ['query1', 'query2']) {
     try {
-      const j = await get(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?range=5y&interval=1d`, 'json');
+      const j = await get(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?${long ? `period1=${LONG_FROM}&period2=${Math.floor(Date.now() / 1000)}` : 'range=5y'}&interval=1d`, 'json');
       const res = j.chart && j.chart.result && j.chart.result[0]; if (!res) throw new Error('empty response');
       return { bars: SMZ.barsFromYahoo(res, Date.now() / 1000), name: res.meta.longName || res.meta.shortName };
     } catch (e) { err = e; }
@@ -121,6 +122,7 @@ function fixtureSource(file) {
   };
 }
 
+const TRACK_FROM = Date.UTC(2015, 0, 1) / 1000;
 async function main() {
   const t0 = Date.now();
   const { U, notes, usCount } = await loadUniverse();
@@ -131,13 +133,13 @@ async function main() {
 
   const rows = [], failed = []; const queue = syms.slice();
   // track record: the core universe (indexes + watch list) replayed through history; SPY bars kept for the comparison
-  const TRACK = !opt('no-track'); const T = { sigs: [], base: { d: [], w: [] }, spy: null, n: 0 };
+  const TRACK = !opt('no-track'); const T = { sigs: [], noBx: [], base: { d: [], w: [] }, spy: null, n: 0 };
   const isCore = s => U[s].idx.some(x => x === 'sp' || x === 'ndx' || x === 'x');
   async function worker() {
     while (queue.length) {
       const s = queue.shift();
-      try { const { bars, name } = await source(s); rows.push(SMZ.buildRow(s, { name: name || U[s].name, idx: U[s].idx }, bars));
-        if (TRACK && isCore(s) && bars.length >= 320) { const bt = SMZ.backtestTicker(s, { name: name || U[s].name }, bars); T.sigs.push(...bt.signals); for (const tf of ['d', 'w']) if (bt.base[tf]) T.base[tf].push(bt.base[tf]); T.n++; if (s === 'SPY') T.spy = bars; } }
+      try { const core = TRACK && isCore(s); const { bars, name } = await source(s, core); rows.push(SMZ.buildRow(s, { name: name || U[s].name, idx: U[s].idx }, bars));
+        if (core && bars.length >= 320) { const first = bars.findIndex(b => b.t >= TRACK_FROM); const bt = SMZ.backtestTicker(s, { name: name || U[s].name }, bars, { start: Math.max(300, first) }); T.sigs.push(...bt.signals); T.noBx.push(...bt.noBx); for (const tf of ['d', 'w']) if (bt.base[tf]) T.base[tf].push(bt.base[tf]); T.n++; if (s === 'SPY') T.spy = bars; } }
       catch (e) { failed.push(s + ' (' + e.message + ')'); }
       if (!fixture) await sleep(100);
     }
@@ -181,7 +183,7 @@ function buildTrack(T, asOf) {
   const sigs = T.sigs;
   // SPY return over each signal's holding window, and the buy-and-hold baseline over the same horizons
   if (T.spy) { const idx = {}; T.spy.forEach((b, i) => idx[SMZ.day(b.t)] = i);
-    for (const g of sigs) { const a = idx[g.date], z = idx[g.xd]; if (a != null && z != null && z > a) g.spy = +((T.spy[z].c / T.spy[a].c - 1) * 100).toFixed(2); } }
+    for (const g of sigs.concat(T.noBx || [])) { const a = idx[g.date], z = idx[g.xd]; if (a != null && z != null && z > a) g.spy = +((T.spy[z].c / T.spy[a].c - 1) * 100).toFixed(2); } }
   const avg = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null;
   // baseline per entry year: {year: avg forward return %} over all tickers
   const base = {}; for (const tf of ['d', 'w']) { const acc = {}; for (const b of T.base[tf]) for (const y of Object.keys(b)) { (acc[y] = acc[y] || { sum: 0, n: 0 }).sum += b[y].sum; acc[y].n += b[y].n; } base[tf] = {}; for (const y of Object.keys(acc).sort()) base[tf][y] = +(acc[y].sum / acc[y].n).toFixed(2); }
@@ -200,8 +202,10 @@ function buildTrack(T, asOf) {
   }
   // equity curve: cumulative R by exit date (closed signals), per timeframe, one point per month
   const curve = {}; for (const tf of ['d', 'w']) { const m = {}; for (const g of sigs) if (g.tf === tf && g.exit !== 'open' && g.R != null) { const k = g.xd.slice(0, 7); m[k] = (m[k] || 0) + g.R; } let c = 0; curve[tf] = Object.keys(m).sort().map(k => [k, +(c += m[k]).toFixed(1), +m[k].toFixed(1)]); }
+  for (const g of sigs.concat(T.noBx || [])) delete g.ix;
+  if (T.noBx) T.noBx.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.s < b.s ? -1 : 1);
   sigs.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.s < b.s ? -1 : 1);
-  return { v: 2, asOf, generated: new Date().toISOString(), tickers: T.n, horizon: SMZ.HORIZON, base, rules: 'entry at the close of the first A day · exit on a close below the structural stop, at target 1 when the high reaches it, or at the horizon · no slippage or costs · current universe only (survivorship bias)', summary, curve, signals: sigs };
+  return { v: 2, asOf, generated: new Date().toISOString(), tickers: T.n, horizon: SMZ.HORIZON, base, rules: 'entry at the close of the first A day · exit on a weekly close below the structural stop, at target 1 when the high reaches it, or at the horizon · no slippage or costs · current universe only (survivorship bias)', summary, curve, signals: sigs, noBx: T.noBx || [] };
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 module.exports = { loadUniverse, yahooBars, buildTrack, get };

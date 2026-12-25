@@ -19,14 +19,14 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Engine checks
-        run: node scanner/test/run-fixture.js
+        run: node scanner/test/run-fixture.js && node scanner/test/stops.js
       - name: Scan the US market (stocks above the market-cap floor) + S&P 500 + Nasdaq-100 + watch list
         run: node scanner/scan.js
       - name: Publish results

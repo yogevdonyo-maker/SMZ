@@ -15,6 +15,7 @@
     taxPct: 25,                                  // capital-gains tax on the net result; a loss is credited at the same rate (offset against other gains)
     mode: 'book',                                // 'book': buy only grade A from the scanner, stops locked · 'free': deviations allowed and measured
     allowB: false,
+    stopOn: 'week',                              // the stop acts at the week's last close (25.12.2026) · 'day' = every close · 'week1' = weekly until target 1, daily after it
   };
 
   const px = n => n == null || !isFinite(n) ? null : +(+n).toFixed(n >= 100 ? 2 : n >= 1 ? 3 : 4);
@@ -63,14 +64,14 @@
   /* ---------- settlement ----------
      Walks the trade through daily bars after its entry (bars: [{t: 'YYYY-MM-DD' or unix, o,h,l,c}]) and applies the plan:
        1. a target touched by the day's high sells the plan's share at the target price (resting limit), then the stop moves up
-       2. a close under the current stop sells what is left at the close
+       2. a WEEKLY close under the current stop sells what is left at that close (stopOn; a daily close under it in mid-week does nothing)
      Returns the updated trade. Bars already settled (date <= trade.settled) are skipped. */
-  function settle(trade, bars) {
+  function settle(trade, bars, stopOn) {
     if (trade.state !== 'open') return trade;
     const t = JSON.parse(JSON.stringify(trade));
-    const from = t.settled || t.entry_date;
-    for (const b of bars) {
-      const d = dayOf(b.t); if (d <= from) continue;
+    const from = t.settled || t.entry_date; const on = stopOn || DEFAULTS.stopOn, seven = bars.slice(-10).some(b => new Date(dayOf(b.t) + 'T00:00:00Z').getUTCDay() === 0);
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i], d = dayOf(b.t); if (d <= from) continue;
       // targets first (a limit sits in the book), as many as the day's high reaches
       while (t.stage < t.targets.length && b.h >= t.targets[t.stage] && t.qty_open > 0) {
         const share = t.stage === t.targets.length - 1 ? t.qty_open : Math.min(t.qty_open, Math.round(t.qty * (t.plan[t.stage] || 0) / 100));
@@ -79,11 +80,23 @@
         if (t.stage === 1 && t.be_after_t1) t.stop = Math.max(t.stop, t.entry_price);
         if (t.stage === 2) t.stop = Math.max(t.stop, t.targets[0]);
       }
-      if (t.qty_open > 0 && b.c < t.stop) sell(t, d, b.c, t.qty_open, 'stop');
+      if (t.qty_open > 0 && b.c < t.stop && (on === 'day' || (on === 'week1' && t.stage > 0) || weekClose(d, bars[i + 1] && dayOf(bars[i + 1].t), seven))) sell(t, d, b.c, t.qty_open, 'stop');
       t.settled = d;
       if (t.qty_open <= 0) break;
     }
     return t;
+  }
+  /* Is this day's close also the week's close? next = the following bar's date when known; otherwise the calendar decides:
+     Friday, or Thursday before an NYSE Friday holiday (Sunday for symbols that trade seven days a week). */
+  function weekClose(iso, next, seven) {
+    const T = x => Date.parse(x + 'T00:00:00Z') / 864e5, mon = n => n - (new Date(n * 864e5).getUTCDay() + 6) % 7, n = T(iso);
+    if (next) return mon(T(next)) !== mon(n);
+    const dow = new Date(n * 864e5).getUTCDay(); if (seven) return dow === 0; if (dow === 5) return true; if (dow !== 4) return false;
+    const f = new Date((n + 1) * 864e5), y = f.getUTCFullYear(), md = (f.getUTCMonth() + 1) * 100 + f.getUTCDate();
+    if ([101, 703, 704, 618, 619, 1224, 1225].includes(md)) return true;                       // on a Friday: the holiday itself, or observed for a Saturday
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30,
+      l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), e = h + l - 7 * m + 114;   // Easter Sunday
+    return n + 1 === Date.UTC(y, Math.floor(e / 31) - 1, e % 31 + 1) / 864e5 - 2;                 // Good Friday
   }
   function sell(t, date, price, qty, reason) {
     qty = Math.min(qty, t.qty_open); if (qty <= 0) return;
@@ -151,5 +164,5 @@
   function dayOf(t) { return typeof t === 'number' ? new Date(t * 1000).toISOString().slice(0, 10) : String(t).slice(0, 10); }
   function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); }
 
-  return { DEFAULTS, PENALTY, size, fromSignal, settle, manualSell, raiseStop, result, equity, stats, discipline, curveStats, today, px };
+  return { DEFAULTS, PENALTY, size, fromSignal, settle, weekClose, manualSell, raiseStop, result, equity, stats, discipline, curveStats, today, px };
 });
