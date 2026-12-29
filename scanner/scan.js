@@ -131,7 +131,14 @@ async function main() {
   if (opt('only')) syms = String(opt('only')).toUpperCase().split(',').map(s => { if (!U[s]) U[s] = { name: s, idx: ['x'] }; return s; });
   else if (fixture) syms = syms.filter(s => JSON.parse(fs.readFileSync(fixture, 'utf8')).bars[s]);
 
-  const rows = [], failed = []; const queue = syms.slice();
+  /* Symbols that had a confirmed entry (A) lately may be held in the trade platform. When one leaves the universe (market cap, index change)
+     it keeps its price and its closes, so positions stay valued and settled; it gets no grade and is not shown as a signal. */
+  const heldFile = path.join(DATA, 'held.json'), HELD_DAYS = 400; const full = !fixture && !opt('only');
+  const held = full && fs.existsSync(heldFile) ? JSON.parse(fs.readFileSync(heldFile, 'utf8')) : {};
+  const cut = new Date(Date.now() - HELD_DAYS * 864e5).toISOString().slice(0, 10); for (const s of Object.keys(held)) if (held[s].a < cut) delete held[s];
+  const heldOnly = new Set(Object.keys(held).filter(s => !U[s])); for (const s of heldOnly) U[s] = { name: held[s].n || s, idx: ['held'] };
+
+  const rows = [], failed = []; const queue = syms.concat([...heldOnly]);
   // track record: the core universe (indexes + watch list) replayed through history; SPY bars kept for the comparison
   const TRACK = !opt('no-track'); const T = { sigs: [], noBx: [], base: { d: [], w: [] }, spy: null, n: 0 };
   const isCore = s => U[s].idx.some(x => x === 'sp' || x === 'ndx' || x === 'x');
@@ -146,14 +153,16 @@ async function main() {
   }
   await Promise.all(Array.from({ length: fixture ? 1 : CONC }, worker));
 
-  const okShare = rows.length / Math.max(1, syms.length);
+  const okShare = rows.filter(r => !heldOnly.has(r.s)).length / Math.max(1, syms.length);
   if (okShare < 0.8) { console.error(`Only ${rows.length}/${syms.length} tickers loaded – not writing scan.json.\n` + failed.slice(0, 15).join('\n')); process.exit(1); }
   const prev = OUT && fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : null;
   for (const r of rows) if (U[r.s] && U[r.s].cap) r.mc = U[r.s].cap;   // market cap in $M, from the screener list
   const scan = SMZ.buildScan(rows, prev, { universe: { sp: syms.filter(s => U[s].idx.includes('sp')).length, ndx: syms.filter(s => U[s].idx.includes('ndx')).length, x: syms.filter(s => U[s].idx.includes('x')).length, us: usCount, minCap: US_LIST ? MIN_CAP : null, total: syms.length }, failed, notes, source: fixture ? 'fixture' : 'Yahoo Finance' });
 
+  const heldRows = scan.rows.filter(r => heldOnly.has(r.s)); scan.rows = scan.rows.filter(r => !heldOnly.has(r.s)); scan.held = heldRows.map(r => ({ s: r.s, n: r.n, p: r.p, ch: r.ch }));
+  if (full) for (const r of scan.rows) if ((r.d && r.d.g === 'A') || (r.w && r.w.g === 'A')) held[r.s] = { n: r.n, a: scan.asOf };
   const cnt = { d: {}, w: {} }; for (const r of scan.rows) for (const tf of ['d', 'w']) if (r[tf]) cnt[tf][r[tf].g] = (cnt[tf][r[tf].g] || 0) + 1;
-  console.log(`as of ${scan.asOf} · ${rows.length}/${syms.length} tickers · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  console.log(`as of ${scan.asOf} · ${scan.rows.length}/${syms.length} tickers · ${heldRows.length}/${heldOnly.size} held outside the universe · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   if (!fixture && prev && prev.asOf && scan.asOf <= prev.asOf) console.log(`note: no newer close than the previous scan (${prev.asOf}); Yahoo may not have published today's bar yet`);
   console.log('daily ', JSON.stringify(cnt.d)); console.log('weekly', JSON.stringify(cnt.w));
   if (failed.length) console.log('failed:', failed.join(', '));
@@ -162,11 +171,11 @@ async function main() {
     // the price series behind the charts go to series/<first letter>.json next to scan.json; scan.json keeps only the rows
     const sdir = path.join(path.dirname(OUT), 'series'); fs.mkdirSync(sdir, { recursive: true });
     const shards = {};
-    for (const r of scan.rows) { if (!r.cd) continue; const k = /^[A-Z]/.test(r.s) ? r.s[0] : '_'; (shards[k] = shards[k] || {})[r.s] = { cd: r.cd, cw: r.cw }; delete r.cd; delete r.cw; }
+    for (const r of scan.rows.concat(heldRows)) { if (!r.cd) continue; const k = /^[A-Z]/.test(r.s) ? r.s[0] : '_'; (shards[k] = shards[k] || {})[r.s] = { cd: r.cd, cw: r.cw }; delete r.cd; delete r.cw; }
     scan.series = 'series/';
     let total = 0; for (const k of Object.keys(shards)) { const f = path.join(sdir, k + '.json'); fs.writeFileSync(f, JSON.stringify(shards[k])); total += fs.statSync(f).size; }
     for (const f of fs.readdirSync(sdir)) if (/^[A-Z_]\.json$/.test(f) && !shards[f[0]]) fs.unlinkSync(path.join(sdir, f));
-    fs.writeFileSync(OUT, JSON.stringify(scan));
+    fs.writeFileSync(OUT, JSON.stringify(scan)); if (full) fs.writeFileSync(heldFile, JSON.stringify(held));
     console.log('wrote', path.relative(process.cwd(), OUT), (fs.statSync(OUT).size / 1024).toFixed(0) + ' KB', '+ series', Object.keys(shards).length, 'files', (total / 1024).toFixed(0) + ' KB');
   }
   else for (const r of scan.rows) console.log(JSON.stringify({ s: r.s, p: r.p, d: r.d, w: r.w }));

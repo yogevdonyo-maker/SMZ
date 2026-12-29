@@ -33,7 +33,7 @@ jobs:
         run: |
           git config user.name "smz-scan"
           git config user.email "actions@users.noreply.github.com"
-          git add scanner/data/scan.json scanner/data/universe.json scanner/data/series scanner/data/track.json
+          git add scanner/data/scan.json scanner/data/universe.json scanner/data/series scanner/data/track.json scanner/data/held.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "scan: $(node -p "require('./scanner/data/scan.json').asOf")"
           for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push && break; sleep 15; done

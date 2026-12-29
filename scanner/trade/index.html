@@ -185,7 +185,7 @@ const st={tab:LS.get('smztrade.tab','home'),league:LS.get('smztrade.league',null
 let SCAN=null, SERIES={}, CAL=null; const LIVE={q:{},t:0,open:false,ok:false};
 const nyDay=t=>new Date(t*1000).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
 const liveP=s=>{ const q=LIVE.q[s]; return q&&q.p!=null&&SCAN&&(nyDay(q.t)>SCAN.asOf||(nyDay(q.t)===SCAN.asOf&&LIVE.session==='post'))?q.p:null; };
-const markOf=s=>{ const p=liveP(s); if(p!=null) return p; const r=SCAN&&SCAN.rows.find(x=>x.s===s); return r?r.p:null; };
+const markOf=s=>{ const p=liveP(s); if(p!=null) return p; const r=SCAN&&(SCAN.rows.find(x=>x.s===s)||(SCAN.held||[]).find(x=>x.s===s)); return r?r.p:null; };
 const marks=()=>{ const m={}; for(const t of st.trades) m[t.symbol]=markOf(t.symbol); return m; };
 const league=()=>st.leagues.find(l=>l.id===st.league);
 const settings=()=>Object.assign({},E.DEFAULTS,(league()||{}).settings||{});

@@ -143,9 +143,10 @@ async function main() {
     const ok = await quickPass(sample, Q); console.log('quickPass', ok, 'of', sample.length, 'in', (now() - t0).toFixed(1) + 's', JSON.stringify(Q));
     const t1 = now(); const ok2 = await fullPass(sample, Q); console.log('fullPass', ok2, 'in', (now() - t1).toFixed(1) + 's', JSON.stringify(Q)); return;
   }
-  const syms = scan.rows.map(r => r.s); const force = !!opt('force'); const loop = !!opt('loop');
-  const hot = scan.rows.filter(isHot).map(r => r.s), cold = scan.rows.filter(r => !isHot(r)).map(r => r.s);
-  const core = scan.rows.filter(isCore).map(r => r.s), hotRest = scan.rows.filter(r => isHot(r) && !isCore(r)).map(r => r.s);
+  const heldSyms = (scan.held || []).map(r => r.s);   // left the universe but may be held in the trade platform: priced every round
+  const syms = scan.rows.map(r => r.s).concat(heldSyms); const force = !!opt('force'); const loop = !!opt('loop');
+  const hot = scan.rows.filter(isHot).map(r => r.s).concat(heldSyms), cold = scan.rows.filter(r => !isHot(r)).map(r => r.s);
+  const core = scan.rows.filter(isCore).map(r => r.s), hotRest = scan.rows.filter(r => isHot(r) && !isCore(r)).map(r => r.s).concat(heldSyms);
   const probe = await chartMeta('SPY'); const ctp = probe.currentTradingPeriod || {}; const reg = ctp.regular, pre = ctp.pre || { start: reg && reg.start - 5.5 * 3600, end: reg && reg.start }, post = ctp.post || { start: reg && reg.end, end: reg && reg.end + 4 * 3600 };
   if (!reg) throw new Error('no trading hours from Yahoo');
   const isOpen = () => now() >= reg.start && now() < reg.end;
