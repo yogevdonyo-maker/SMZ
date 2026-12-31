@@ -59,7 +59,7 @@ details.how{ border:1px solid var(--line); border-radius:var(--radius); backgrou
 
   <section><h2>עקומת R מצטברת <span class="muted" style="font-weight:400;font-size:12px">· סכום ה-R של כל האיתותים שנסגרו, לפי חודש הסגירה. R אחד = הסיכון עד הסטופ המבני</span></h2><div class="chart" id="chart"></div></section>
 
-  <section><h2>שבועי בלי BX חודשי ירוק <span class="muted" style="font-weight:400;font-size:12px">· מה עשו האיתותים שהתנאי החודשי חוסם</span></h2><div id="nobx"></div></section>
+  <section><h2>שבועי לפי BX חודשי <span class="muted" style="font-weight:400;font-size:12px">· האם המחזור החודשי באמת עוזר</span></h2><div id="nobx"></div></section>
 
   <div class="grid2">
     <div class="box"><h2>לפי ציון הסורק</h2><div class="in" id="t-score"></div></div>
@@ -172,12 +172,12 @@ function dist(){
   <div class="hist">${bars}</div>
   <p class="note small">השיטה מרוויחה מזנב: מעט עסקאות גדולות מכסות הרבה סטופים קטנים. לכן לוקחים <b>כל</b> כניסה מאושרת באותו סיכון (R קבוע) ולא בוחרים לפי תחושה — מי שמדלג על איתותים מדלג בעיקר על הזנב. רצף של ${best} הפסדים ברצף קרה ${PER_LBL()} והוא חלק מהשיטה, לא סימן שהיא נשברה.</p>`;
 }
-// weekly setups that passed everything except the monthly BX: next to the confirmed ones, never inside the numbers above
+// the weekly signals split by the monthly BX at the entry
 function nobx(){
-  const from=periodFrom(), A=stats(T.signals.filter(g=>g.tf==='w'&&g.date>=from)), N=stats((T.noBx||[]).filter(g=>g.date>=from));
+  const from=periodFrom(), W=T.signals.filter(g=>g.tf==='w'&&g.date>=from), A=stats(W.filter(g=>g.mbx==='green')), N=stats(W.filter(g=>g.mbx!=='green'));
   const row=(l,s)=>`<tr><td>${l}</td><td class="v">${s.n}${s.open?`<span class="muted"> +${s.open}</span>`:''}</td><td class="v">${s.n?s.win+'%':'–'}</td><td class="v ${sg(s.avgR)}">${s.n?f1(s.avgR,2):'–'}</td><td class="v ${sg(s.avg)}">${s.n?pc(s.avg):'–'}</td><td class="v ${sg(s.alpha)}">${s.n?pc(s.alpha):'–'}</td></tr>`;
-  $('#nobx').innerHTML=`<div class="box"><div class="in"><table><tr><th>כניסות ${periodLabel()}</th><th class="v">נסגרו</th><th class="v">הצלחה</th><th class="v">R ממוצע</th><th class="v">תשואה</th><th class="v">מול SPY</th></tr>${row('מאושרות (חודשי ירוק)',A)}${row('חסומות (חודשי לא ירוק)',N)}</table></div></div>
-  <p class="note small">החסומות עמדו בכל התנאים השבועיים חוץ מ-BX חודשי ירוק. הן לא נכללות בשום מספר אחר בעמוד, ואי אפשר לקנות אותן במסחר לפי הספר. התנאי הוא כלל מפורש של דיקרלו, ולכן הוא נשאר; הטבלה בודקת אם הוא באמת עוזר.</p>`;
+  $('#nobx').innerHTML=`<div class="box"><div class="in"><table><tr><th>כניסות ${periodLabel()}</th><th class="v">נסגרו</th><th class="v">הצלחה</th><th class="v">R ממוצע</th><th class="v">תשואה</th><th class="v">מול SPY</th></tr>${row('חודשי ירוק',A)}${row('חודשי לא ירוק',N)}</table></div></div>
+  <p class="note small">בקורס של דיקרלו BX חודשי ירוק הוא תנאי לכניסה שבועית. אצלנו מ-31.12.2026 זו תווית, ושתי הקבוצות נכללות בכל המספרים בעמוד. באותו יום תוקן גם חישוב ה-BX כך שיתאים לגרף של דיקרלו.</p>`;
 }
 function tiles(){
   const a=CUR.all; const base=CUR.base, spy=a.spy;
