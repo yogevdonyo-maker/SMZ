@@ -1,0 +1,6 @@
+/* The B-Xtrender against DiCarlo's own chart: weekly BX of CRWV, posted 31.12.2026 (values read off the picture, weeks of 21.9 – 28.12). */
+const S = require('../smz-engine.js');
+const closes = [40, 47.82, 43.75, 39.09, 41.54, 51.57, 51.37, 80.3, 102.74, 111.31, 140.16, 147.19, 183.58, 159.99, 165.2, 125.84, 123.02, 115.62, 104.14, 129.55, 99.97, 93.99, 103.04, 89.09, 111.96, 124.86, 120.34, 134.79, 138.43, 136.87, 132.55, 133.71, 104.01, 77.36, 71.65, 73.12, 88.3, 78.59, 83, 76.42, 79.32, 80.14, 101.23, 92.98, 93.19, 89.95, 96.04, 89.25, 79.56, 72.99, 81.11, 81.47, 74.81, 82.24, 102, 116.85, 110.14, 119.01, 114.15, 107.3, 105.49, 109.53, 100.39, 100.55, 117.95, 96.58, 81.75, 88.88, 73.21, 71.88, 71.77, 90.67, 105.26, 87.85, 84.23, 89.36, 88.99, 81.36, 87.59, 89.62, 82.08, 61.39, 54.24, 54.87, 46.4, 53.13, 39.51, 44.15, 47.94, 40.75, 55.51, 57.05, 51.87];
+const his = [3, 9.5, 0, -25, -35, -37, -40, -36, -40, -36, -20, -21, 8, 20, 24];
+const ours = S.bxtrender(closes).short.slice(-his.length); const off = ours.map((v, i) => Math.abs(v - his[i])); const bad = his.filter((h, i) => h && (ours[i] > 0) !== (h > 0)).length;
+console.log('largest gap', Math.max(...off).toFixed(1), 'wrong colours', bad); if (Math.max(...off) > 2 || bad) { console.log('FAILED'); process.exitCode = 1; } else console.log('bx ok');

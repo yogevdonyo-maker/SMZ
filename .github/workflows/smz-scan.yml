@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 20
       - name: Engine checks
-        run: node scanner/test/run-fixture.js && node scanner/test/stops.js
+        run: node scanner/test/run-fixture.js && node scanner/test/stops.js && node scanner/test/bx.js
       - name: Scan the US market (stocks above the market-cap floor) + S&P 500 + Nasdaq-100 + watch list
         run: node scanner/scan.js
       - name: Publish results

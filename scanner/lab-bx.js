@@ -16,7 +16,7 @@ const i0 = process.argv.indexOf('--fake'), fake = i0 > 0 ? process.argv[i0 + 1] 
   const rel = (a, b) => sIx[a] && sIx[b] ? (sIx[b] / sIx[a] - 1) * 100 : null; const bounce = {};
   async function worker() { while (q.length) { const s = q.shift(); let D; try { D = await src(s); } catch (e) { failed++; continue; } if (!D || D.length < 760) continue; ok++; const n = D.length - 1;
     const wb5 = htfBx(D, wKey, 5), mb5 = htfBx(D, mKey, 5);
-    for (const N of [15, 5]) { SMZ.CFG.bxRsi = N; const bt = SMZ.backtestTicker(s, { name: s }, D, { start: Math.max(700, D.findIndex(b => day(b.t) >= '2015')) }); SMZ.CFG.bxRsi = 15;
+    for (const N of [15, 5]) { SMZ.CFG.monthly = "green"; SMZ.CFG.bxRsi = N; const bt = SMZ.backtestTicker(s, { name: s }, D, { start: Math.max(700, D.findIndex(b => day(b.t) >= '2015')) }); SMZ.CFG.bxRsi = 15;
       const conv = g => ({ s, date: g.date, exit: g.exit, R: g.R == null ? 0 : g.R, ret: g.ret, spy: rel(g.date, g.xd), days: Math.max(1, g.bars || 1) });
       for (const g of bt.signals) { const c = conv(g); add(`engine rsi${N}|${g.tf}`, c); if (g.tf === 'd') add(`engine rsi${N}|d|weekly BX5 ${wb5[g.ix] > 0 ? 'green' : 'red'}`, c); }
       for (const g of bt.noBx) add(`engine rsi${N}|w blocked by monthly`, conv(g)); }

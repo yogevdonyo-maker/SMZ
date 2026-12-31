@@ -24,7 +24,7 @@
   'use strict';
 
   const CFG = {
-    version: 5,
+    version: 6,
     // v4 (22.12.2026): the parts of the lab's verified package that keep every DiCarlo reference level (test/run-fixture.js):
     // a daily range breaks on one close under its low; a weekly leg must be at least 4 ATR. Daily swing strength 20, weekly
     // breakCloses 1 and weekly minLegAtr 5 scored better in the lab but move the ranges away from his HOOD, ORCL and BE calls.
@@ -32,16 +32,19 @@
     w: { strength: 6, lookback: 270, minLegAtr: 4, minLegPct: 0.25, nearAtr: 1.5, recent: 8, chart: 200, breakCloses: 2, gap: 2, cycle: 104 },
     // v5 (22.12.2026, lab 2026-12-22-so-monthly-combined, fixture green): confirmation = weekly Stoch RSI oversold (a BX turn adds score
     // but does not confirm on its own); a weekly setup needs the monthly B-Xtrender green ("if the Monthly BX keeps holding green").
+    // v6 (31.12.2026, user's decision): the B-Xtrender uses RSI length 5, as on DiCarlo's own chart (test/bx.js), and the monthly BX is a
+    // label, not a condition: with the right BX the gate would have blocked NBIS on the day he bought it (6 Nov 2026).
     // Measured on 5 years: daily R 0.34 -> 0.39, weekly 0.64 -> 0.91. On 2015+ (lab course-engine) the monthly gate does NOT add R
     // (weekly 0.31 with it, 0.54 without; more excess over SPY with it). Kept by the user's decision as DiCarlo's explicit rule; the
     // signals it blocks are tracked separately (track.json noBx).
     confirm: 'so',                               // 'any' = BX turn or weekly Stoch RSI oversold · 'so' = Stoch RSI required · 'so|bx2' = Stoch RSI, or BX on daily and weekly
-    monthly: 'green',                            // weekly setups need the monthly B-Xtrender: null = not checked · 'green' = above zero · 'up' = green or rising
+    monthly: null,                               // weekly setups need the monthly B-Xtrender: null = not checked · 'green' = above zero · 'up' = green or rising
     inst: 0.618, smzTop: 0.786, smzBot: 0.826,   // retracement levels
     entry1: 0.705, entry2: 0.806,                // resting limits: middle of the institutional zone / of the SMZ
     stopPct: 0.02,                               // a stop level sits 2% under the swing low (or under the SMZ)
     stopOn: 'week',                              // the stop is acted on at a 'week' close or a 'day' close (lab course-engine: weekly better in all 8 period cuts)
-    bxRsi: 15,                                   // RSI length of the B-Xtrender short histogram (his own chart of CRWV, 31.12.2026, fits 5; see lab-bx.js)
+    bxRsi: 5,                                    // RSI length of the B-Xtrender short histogram, calibrated on his weekly BX of CRWV (test/bx.js); 15 until 31.12.2026
+    bandLen: 20, bandAtr: 0.4,                   // his Daily Band, approximated: EMA20 of the daily closes ± 0.4 ATR14 (label only)
     modeK: 3, modeWeeks: 8,                      // weekly structure label: swing strength; no new high for this many weeks = compression
     ext1: 1.272, ext2: 1.618,
     minRR: 3,                                    // "at least $3 of upside for every $1 of risk"
@@ -74,11 +77,11 @@
     }
     return out;
   }
-  /* B-Xtrender (Puppytherapy): short = RSI(EMA5 − EMA20, 15) − 50, long = RSI(EMA20, 15) − 50 */
+  /* B-Xtrender (Puppytherapy): short = RSI(EMA5 − EMA20, CFG.bxRsi) − 50, long = RSI(EMA20, 15) − 50 */
   function bxtrender(closes) {
     const e5 = ema(closes, 5), e20 = ema(closes, 20);
     const diff = closes.map((_, i) => e5[i] - e20[i]);
-    return { short: rsi(diff, CFG.bxRsi || 15).map(v => v - 50), long: rsi(e20, 15).map(v => v - 50) };
+    return { short: rsi(diff, CFG.bxRsi).map(v => v - 50), long: rsi(e20, 15).map(v => v - 50) };
   }
   /* State of the short-term histogram on the last bar.
      green = above zero, red = below zero, rising = higher than the bar before.
@@ -238,6 +241,10 @@
     return { mode: n - hi >= CFG.modeWeeks ? 'c' : 'x', pl: PL, h: H, lh };
   }
 
+  function band(daily) {
+    if (daily.length < CFG.bandLen * 3) return null; const e = ema(daily.map(b => b.c), CFG.bandLen), n = e.length - 1, a = atr(daily, 14);
+    return isFinite(e[n]) && a > 0 ? [px(e[n]), px(CFG.bandAtr * a), e[n] > e[n - 1] ? 1 : 0] : null;
+  }
   function levels(low, high) {
     const R = high - low; const r = x => high - R * x;
     return { inst: r(CFG.inst), smzTop: r(CFG.smzTop), smzBot: r(CFG.smzBot), eq: r(0.5), e1: r(CFG.entry1), e2: r(CFG.entry2),
@@ -391,6 +398,7 @@
     return { s: sym, n: meta.name || sym, i: meta.idx || [], p: px(r.price), ch: +r.chg.toFixed(2), t: day(r.t),
       d: packTf(r.d), w: packTf(r.w),
       so: r.soW == null ? null : +r.soW.toFixed(1), hf: r.htf ? 1 : 0, mb: r.mbx ? r.mbx[0] : null, md: (m => m ? m.mode + (m.lh ? '!' : '') : null)(structure(r.weekly, CFG.modeK)),   // md: weekly mode x/c/r, '!' = lower high
+        bd: band(daily),   // [centre, half width, 1 = centre rising] of the daily band
         // monthly B-Xtrender: g green · h rising while red · r red
       vp: r.vp ? { poc: px(r.vp.poc), sh: px(r.vp.shelf), ln: px(r.vp.lane) } : null,
       cd: daily.slice(-dn).map(b => px(b.c)), d0: day(daily[Math.max(0, daily.length - dn)].t),
