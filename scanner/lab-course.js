@@ -27,7 +27,8 @@ async function longBars(sym) {
 const mKey = t => { const d = new Date(t * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
 const wKey = t => { const d = new Date(t * 1000); return Math.floor(t / 86400) - (d.getUTCDay() + 6) % 7; };
 /* higher-timeframe BX as known at every daily close: the forming higher bar is closed at that day's price */
-function htfBx(daily, key) {
+function htfBx(daily, key, N) {   // N = RSI length (default CFG.bxRsi)
+  N = N || SMZ.CFG.bxRsi || 15;
   const out = new Array(daily.length).fill(NaN); const done = []; let k0 = null, last = null;
   // incremental: EMAs and Wilder averages are recursive, so keep the state at the last closed higher bar and step once per day
   let st = { n: 0, s5: 0, s20: 0, e5: NaN, e20: NaN, rp: NaN, rc: 0, up: 0, dn: 0 };
@@ -37,7 +38,7 @@ function htfBx(daily, key) {
     const d = o.e5 - o.e20; o.val = NaN; if (!isFinite(d)) return o;
     if (!isFinite(o.rp)) { o.rp = d; return o; }
     const ch = d - o.rp; o.rp = d; const u = Math.max(ch, 0), w = Math.max(-ch, 0);
-    if (o.rc < 15) { o.up += u; o.dn += w; o.rc++; if (o.rc === 15) { o.up /= 15; o.dn /= 15; } else return o; } else { o.up = (o.up * 14 + u) / 15; o.dn = (o.dn * 14 + w) / 15; }
+    if (o.rc < N) { o.up += u; o.dn += w; o.rc++; if (o.rc === N) { o.up /= N; o.dn /= N; } else return o; } else { o.up = (o.up * (N - 1) + u) / N; o.dn = (o.dn * (N - 1) + w) / N; }
     o.val = (o.dn === 0 ? 100 : o.up === 0 ? 0 : 100 - 100 / (1 + o.up / o.dn)) - 50; return o; };
   for (let i = 0; i < daily.length; i++) { const k = key(daily[i].t); if (k !== k0) { if (k0 !== null) st = step(st, last); k0 = k; } last = daily[i].c; out[i] = step(st, last).val; }
   return out;

@@ -41,6 +41,7 @@
     entry1: 0.705, entry2: 0.806,                // resting limits: middle of the institutional zone / of the SMZ
     stopPct: 0.02,                               // a stop level sits 2% under the swing low (or under the SMZ)
     stopOn: 'week',                              // the stop is acted on at a 'week' close or a 'day' close (lab course-engine: weekly better in all 8 period cuts)
+    bxRsi: 15,                                   // RSI length of the B-Xtrender short histogram (his own chart of CRWV, 31.12.2026, fits 5; see lab-bx.js)
     modeK: 3, modeWeeks: 8,                      // weekly structure label: swing strength; no new high for this many weeks = compression
     ext1: 1.272, ext2: 1.618,
     minRR: 3,                                    // "at least $3 of upside for every $1 of risk"
@@ -77,7 +78,7 @@
   function bxtrender(closes) {
     const e5 = ema(closes, 5), e20 = ema(closes, 20);
     const diff = closes.map((_, i) => e5[i] - e20[i]);
-    return { short: rsi(diff, 15).map(v => v - 50), long: rsi(e20, 15).map(v => v - 50) };
+    return { short: rsi(diff, CFG.bxRsi || 15).map(v => v - 50), long: rsi(e20, 15).map(v => v - 50) };
   }
   /* State of the short-term histogram on the last bar.
      green = above zero, red = below zero, rising = higher than the bar before.
